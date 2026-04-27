@@ -1,0 +1,50 @@
+# Pipeline Steps Explained
+
+`reanalyzerGSE` is composed of several discrete steps. You can run the entire pipeline at once or resume from specific steps using the `-Dm` argument.
+
+## Step 1: Download & Preprocessing
+*   **1**: Downloads metadata and SRA identifiers from GEO/NCBI. Determines experimental design automatically.
+*   **1a**: Downloads the actual raw reads (`.fastq.gz` files) from SRA/ENA in parallel.
+*   **1a_bis**: Optional step to filter out host/contaminant reads (if `-Ar` is provided) by mapping against a specified genome and retaining unmapped reads.
+*   **1b**: If providing local data, this step sets up the local raw reads directory and handles initial configurations.
+*   **1c**: Handles direct downloads if manual database accessions (like `PRJNA...`) are provided instead of a GEO ID.
+*   **1d**: Interactively configures batch effect vectors if `-b yes` is used.
+*   **Fastp (within Step 1)**: Performs quality control filtering and/or adapter trimming on the raw reads (if enabled via `-fp`, `-fpa`, `-fpt`).
+
+## Step 2: Decontamination (Optional)
+If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
+*   **Kraken2**: Runs in daemon mode for rapid taxonomic classification. Reads are filtered to retain only those mapping to the target organism's taxonomy ID.
+*   **SortMeRNA**: Aligns reads against an rRNA database to filter out ribosomal RNA.
+
+## Step 3: Alignment & Quantification
+*   **3a**: Prepares the configuration `.ini` files required for `miARma-seq`. Validates the provided annotation and configures parameters.
+*   **3b**: Executes `miARma-seq`, which internally runs FastQC, the chosen aligner (STAR, HISAT2, Kallisto), and the quantifier (featureCounts).
+
+## Step 4: R Processing & Differential Expression
+*   **4**: Executes the core R script (`R_process_reanalyzer_GSE.R`).
+    *   Generates count matrices (Raw, TPM, RPKM, CPM).
+    *   Performs Differential Gene Expression (DGE) analysis using `edgeR` or `DESeq2`.
+    *   Generates the PDF containing QC plots (PCA, dispersion, etc.).
+    *   Creates Volcano plots and Venn diagrams.
+*   **4b**: (Optional) Performs splicing analyses. Supports `saseR` (using BAMs) or `IsoformSwitchAnalyzeR` (requires `kallisto` quantifications).
+
+## Step 5: Time Course Analysis (Optional)
+*   If enabled (`-Tc yes`), performs soft-clustering using tools like `Mfuzz` and generates specific time-course contrasts.
+
+## Step 6: Functional Enrichment & Network Analyses (Optional)
+*   Runs `clusterProfiler`, `autoGO`, and `Panther` to find enriched GO terms, KEGG pathways, and Reactome pathways.
+*   Automatically renders an HTML summary report of the functional enrichment.
+*   If `-Na yes` is provided, performs Weighted Gene Co-expression Network Analysis (WGCNA) and STRINGdb network mapping.
+
+## Step 7: Annotation
+*   Takes the tables of significant DEGs and other outputs and appends full gene names/symbols (e.g., mapping ENSEMBL IDs to Gene Symbols).
+*   Optionally converts lists of DEGs into `.bed` files (`-B yes`) for direct upload into genome browsers.
+
+## Step 8: Final Reporting
+*   (Optional) Converts output `.txt`/`.tsv` tables to `.xlsx` if `-Txls yes` is used.
+*   Compiles all the results into a navigable, HTML-based Sphinx documentation report.
+
+## Step 9: Cleanup
+*   Removes temporary files, decompressed reference indices, and compresses log files.
+*   If `-Ti yes` (tidy mode) is enabled, it deletes raw fastq files and converts `.bam` files to compressed `.cram` format to save disk space.
+*   Generates a final Gantt chart (`pipeline_gantt_chart.pdf`) showing the elapsed time for all pipeline steps.
