@@ -9,7 +9,7 @@ You have two choices for using the container:
 
 **Option A: Download the pre-built image**
 ```bash
-wget -q https://bit.ly/reanalyzer_appt_image -O reanalyzerGSE.sif
+wget -q https://bit.ly/reanalyzer_apptainer -O reanalyzerGSE.sif
 ```
 
 **Option B: Build it locally from the definition file**
