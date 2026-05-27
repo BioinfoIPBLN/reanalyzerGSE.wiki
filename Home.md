@@ -61,8 +61,10 @@ Assuming you run the pipeline with the project name \`MY_PROJECT\`, the output w
         *   \`functional_enrichment_report.html\`: (If enabled) A self-contained HTML report summarizing all GO, KEGG, and Reactome enrichment analyses.
         *   \`*_autoGO/\`, \`*_clusterProfiler/\`, \`*_panther/\`: Subdirectories containing detailed outputs, tables, and plots from the functional enrichment tools.
     *   **\`network_analyses/\`**: (If enabled via \`-Na\`)
-        *   \`WGCNA/\`: Weighted Gene Co-expression Network Analysis results (modules, eigengenes, trait correlations).
-        *   \`STRINGdb/\`: Protein-protein interaction network results mapped from DEGs.
+        *   \`WGCNA/\`: Weighted Gene Co-expression Network Analysis results (modules, intramodular hub gene connectivity, and comparative GOBP enrichment dotplots).
+        *   \`GSEA/\`: Gene Set Enrichment Analysis results containing separate subdirectories for ranking metrics (\`log2FC\` and \`FDR\`) with tables and dotplots for GO (BP/MF/CC), KEGG, Reactome, and MSigDB (C2:CP pathways).
+        *   \`STRINGdb/\`: Protein-protein interaction network results mapped from DEGs, run separately for all, up-regulated, and down-regulated gene sets, along with pairwise interaction tables.
+        *   \`BONOBO/\`: (If netzoopy/BONOBO is installed) De-novo network inference results.
     *   **\`saseR_splicing/\`** or **\`IsoformSwitchAnalyzeR/\`**: (If splicing analysis enabled via \`-sO\`) Results for alternative splicing or isoform switching.
     *   **\`time_course_analyses/\`**: (If enabled via \`-Tc\`) Results from soft-clustering (e.g., Mfuzz) or time-series specific differential expression.
     *   \`igvShinyApp.R\`: A helper script to quickly visualize your BAM/BigWig files in a local IGV Shiny app.

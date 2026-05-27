@@ -32,9 +32,13 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   If enabled (`-Tc yes`), performs soft-clustering using tools like `Mfuzz` and generates specific time-course contrasts.
 
 ## Step 6: Functional Enrichment & Network Analyses (Optional)
-*   Runs `clusterProfiler`, `autoGO`, and `Panther` to find enriched GO terms, KEGG pathways, and Reactome pathways.
+*   Runs `clusterProfiler` (including WikiPathways over-representation and GSEA), `autoGO`, and `Panther` to find enriched GO terms, KEGG pathways, and Reactome pathways.
 *   Automatically renders an HTML summary report of the functional enrichment.
-*   If `-Na yes` is provided, performs Weighted Gene Co-expression Network Analysis (WGCNA) and STRINGdb network mapping.
+*   If `-Na yes` is provided, executes the integrated functional network analyses pipeline (`R_functional_network_analyses.R`):
+    *   **WGCNA**: Runs canonical Weighted Gene Co-expression Network Analysis on all expressed genes (or on DEGs only if `-Wm degs` is selected), identifies modules and hub genes, and performs comparative GOBP module enrichment.
+    *   **GSEA**: Conducts Gene Set Enrichment Analysis across multiple databases (GO, KEGG, Reactome, and MSigDB C2:CP collections) using two ranking metrics (`log2FC` and studentized `FDR`), producing rich output tables and dotplots.
+    *   **STRINGdb**: Maps protein-protein interactions (PPI) from significant DEGs, run separately for all, up-regulated, and down-regulated genes, and identifies protein clusters.
+    *   **BONOBO**: (If netzoopy is installed) Performs de-novo network inference.
 
 ## Step 7: Annotation
 *   Takes the tables of significant DEGs and other outputs and appends full gene names/symbols (e.g., mapping ENSEMBL IDs to Gene Symbols).
@@ -47,4 +51,4 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 ## Step 9: Cleanup
 *   Removes temporary files, decompressed reference indices, and compresses log files.
 *   If `-Ti yes` (tidy mode) is enabled, it deletes raw fastq files and converts `.bam` files to compressed `.cram` format to save disk space.
-*   Generates a final Gantt chart (`pipeline_gantt_chart.pdf`) showing the elapsed time for all pipeline steps.
+*   The pipeline Gantt chart (`pipeline_gantt_chart.pdf`) is updated to include the elapsed times of all pipeline steps (including Steps 8 and 9) and copied to update the built Sphinx HTML report directory.

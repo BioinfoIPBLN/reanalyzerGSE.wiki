@@ -41,7 +41,8 @@ The parameters are divided into several main categories:
 ### Pipeline Control (Alternative Modes)
 *   **`debug_step` (`-Dm`)**: Allows you to resume the pipeline from a specific step (e.g., `step1`, `step4`) or run it fully (`all`, default).
 *   **`functional_enrichment_analyses` (`-fe`)**: Whether to perform GO/KEGG/Reactome enrichment (`yes` or `no`).
-*   **`network_analyses` (`-Na`)**: Whether to perform WGCNA and STRINGdb network analyses (`yes` or `no`).
+*   **`network_analyses` (`-Na`)**: Whether to perform Weighted Gene Co-expression Network Analysis (WGCNA), pathway GSEA (GO, KEGG, Reactome, MSigDB C2:CP), STRINGdb mapping, and BONOBO network inference (`yes` or `no`).
+*   **`wgcna_mode` (`-Wm`)**: WGCNA mode: `all` (canonical, runs on all expressed genes, default) or `degs` (runs on DEGs only, per comparison).
 *   **`time_course` (`-Tc`)**: Whether to perform specific time-course clustering analyses (`yes` or `no`).
 
 *For a complete list of all parameters, please run `reanalyzerGSE.sh -h` or consult the `scripts/config_template.yaml` file.*
