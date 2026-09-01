@@ -156,6 +156,32 @@ Review this folder first.
 
 ---
 
+## Microarray and single-cell studies: a different, smaller tree
+
+Everything above describes the **bulk RNA-seq route**. When the input GEO entry is detected as a microarray or a single-cell study, `reanalyzerGSE` hands the run to a dedicated template script and then stops, so the output is much smaller: there is **no** `miARma_out*/`, no `sphinx_report/` and **no `final_report.html`**. Results go into `final_results_reanalysis/` — note the name carries no index number.
+
+Both scripts are explicitly templates. They cover the most frequent platforms and a well-formed GEO layout, and the pipeline prints a warning that errors are expected and that manual edits are often needed for a given study.
+
+### Microarrays (`R_process_reanalyzer_GSE_microarrays.R`)
+
+`OUTPUT_FOLDER/MY_PROJECT/final_results_reanalysis/`
+
+*   `Expr_matrix_marray.txt`: the normalized expression matrix, probes x samples.
+*   `QC_and_others/final_eset_object.qs2`: the `ExpressionSet` after normalization, for further work in R.
+*   `QC_and_others/QC_box_whisker_plot.pdf`, `QC_expr_distribution.pdf`, `QC_mean_variance_trend.pdf`, `QC_umap_plot_multidimensional_scaling.pdf`: the four QC figures for this route.
+*   Metadata (`samples_info.txt`, `phenodata_extracted.txt`, `design_possible_full_1.txt`) is written as in the bulk route.
+
+### Single-cell (`R_process_reanalyzer_GSE_single_cell.R`)
+
+`OUTPUT_FOLDER/MY_PROJECT/final_results_reanalysis/`
+
+*   `Norm_counts_genes.txt`: normalized counts, or an estimated bulk profile obtained by averaging across cells.
+*   `readme.txt`: read this first — it states what the script actually did and its limitations.
+*   `<gene>_barplot_custom_design_*.pdf`, `<gene>_violin_custom_design_*.pdf` and `*_label_samples.pdf` for the genes given in `-g`, plus `label_samples.txt`.
+*   `violin_stats/`: the same violin plots with statistical tests attempted (`_violin_ttest_`, `_violin_wilcoxtest_`, `_violin_kruskaltest_`), with their own `readme.txt`.
+
+---
+
 ## Notes on options that change the output layout
 
 *   **`-Ti yes`** (tidy for storage): raw fastqs are deleted, `.bam` files are converted to `.cram` (`conversion_bam_to_cram.txt` records the reference used and the command to reverse it), `indexes/` is removed and logs are compressed.
