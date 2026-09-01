@@ -12,13 +12,10 @@ OUTPUT_FOLDER/MY_PROJECT/final_report.html
 
 **This single file is the entry point to the whole run.** It is a Sphinx-built HTML report written at the top level of the project folder, and it links out to everything a user normally needs: the sample and condition summary, the detected layout and strandedness, the count matrices, the list of comparisons and their DEG tables, the volcano plots, the functional enrichment report, the QC PDFs and Qualimap/MultiQC reports, the preliminary rRNA QC, the pipeline timing and Gantt chart, the IGV instructions and the `exploreLocalDE` object.
 
-Open it with a browser (`firefox final_report.html`) and keep the rest of the folder next to it: the report links into sibling directories with relative paths, so `final_report.html` **must stay inside the project folder** to work. If you need to move or share the report, move or archive the whole `MY_PROJECT/` folder.
+Open it with a browser and keep the rest of the folder next to it: the report links relative paths, so `final_report.html` **must stay inside the project folder** to work. If you need to move or share the report, move or archive the whole `MY_PROJECT/` folder.
 
-The report is built from `sphinx_report/` (see below). `final_report.html` is a rewritten copy of `sphinx_report/html/index.html` whose links have been repointed so that it works from the project root.
-
-The four report-level sections that are most often missed:
-
-| Section | What it gives you |
+The four report-level sections include:
+| Section | Output |
 | --- | --- |
 | Pipeline timing | Wall-clock duration per step plus the total, and the Gantt chart of the same timeline |
 | Genome browser visualization (IGV) | Links to IGV plus a pre-configured `igvShinyApp.R` in the results folder |
@@ -80,27 +77,26 @@ Optional AI insight boxes and a bibliographic context section are injected into 
 ### The report build
 
 *   **`sphinx_report/`**: the Sphinx project and its build.
-    *   `html/`: the built report tree, including copies of (or hard links to) the linked results. `conf.py`, `index.rst` and `sphinx.log` record how it was built.
-    *   With `-Tr yes` (default) `prune_sphinx_html.py` shrinks this tree afterwards: unlinked copies are dropped and linked ones are hard-linked back to the originals, so nothing is lost and every link keeps working.
-*   **`final_report.html`**: see the top of this page.
+    *   With `-Tr yes` (default), the pipeline shrinks this tree at the end
+*   **`final_report.html`**
 
 ### Logs
 
-*   **`R_process_reanalyzer.log`**, **`R_qc_figs.log`**, **`R_qc_figs_adjusted.log`**, **`R_convert_tables.log`**: execution of the R scripts for downstream analysis, QC plotting and table conversion. Each begins with the exact command line used, so a step can be replayed by hand.
+*   **`R_process_reanalyzer.log`**, **`R_qc_figs.log`**, **`R_qc_figs_adjusted.log`**, **`R_convert_tables.log`**: execution of the R scripts for downstream analysis, QC plotting and table conversion. Each begins with the exact command line used.
 *   **`fastq_dl_log_parallel.txt`**: GNU parallel job log for the download step.
 
 ---
 
 ## `final_results_reanalysis0_<OUTPUT_FOLDER_NAME>/`
 
-**This is the most important folder for end users.** During the run it is named `final_results_reanalysis0`; in Step 9 it is renamed with the basename of your output folder appended. One folder per annotation, so multiple `-a` files give `final_results_reanalysis1_…`, and so on.
+During the run it is named `final_results_reanalysis0`; in Step 9 it is renamed with the basename of the output folder appended. One folder per annotation, so multiple `-a` files give `final_results_reanalysis1_…`.
 
 ### Count matrices (folder root)
 
 *   `Raw_counts_genes.txt`: aggregated raw read counts, all genes × all samples.
 *   `TPM_counts_genes.txt`, `RPKM_counts_genes.txt`, `CPM_counts_genes.txt`: normalized matrices.
 *   `*_counts_genes_categ.txt`: the same matrices with gene annotation/category columns appended.
-*   `TPM_counts_genes_log2_1_categ.txt`: the log2(TPM+0.1) table (also the input to the `counts` AI insight).
+*   `TPM_counts_genes_log2_1_categ.txt`: the log2(TPM+1) table (also the input to the `counts` AI insight).
 *   `counts_adjusted.txt` and `{TPM,RPKM,CPM}_counts_adjusted_genes.txt`: batch/covariable-adjusted counts, when `-C` or batch correction was used.
 *   `expression_merged_{TPM,RPKM,CPM}.txt`: merged expression tables across comparisons.
 *   `*_annotation.txt`: gene annotation tables accompanying the matrices.
@@ -156,11 +152,11 @@ Review this folder first.
 
 ---
 
-## Microarray and single-cell studies: a different, smaller tree
+## Microarray and single-cell studies
 
-Everything above describes the **bulk RNA-seq route**. When the input GEO entry is detected as a microarray or a single-cell study, `reanalyzerGSE` hands the run to a dedicated template script and then stops, so the output is much smaller: there is **no** `miARma_out*/`, no `sphinx_report/` and **no `final_report.html`**. Results go into `final_results_reanalysis/` — note the name carries no index number.
+Everything above describes the **bulk RNA-seq route**. When the input GEO entry is detected as a microarray or a single-cell study, `reanalyzerGSE` hands the run to a dedicated template script and then stops, so the output is much smaller. Results go into `final_results_reanalysis/`.
 
-Both scripts are explicitly templates. They cover the most frequent platforms and a well-formed GEO layout, and the pipeline prints a warning that errors are expected and that manual edits are often needed for a given study.
+Both scripts are explicitly templates. They cover the most frequent platforms and a well-formed GEO layout but error due to different platforms may still be expected.
 
 ### Microarrays (`R_process_reanalyzer_GSE_microarrays.R`)
 
@@ -175,14 +171,14 @@ Both scripts are explicitly templates. They cover the most frequent platforms an
 
 `OUTPUT_FOLDER/MY_PROJECT/final_results_reanalysis/`
 
-*   `Norm_counts_genes.txt`: normalized counts, or an estimated bulk profile obtained by averaging across cells.
+*   `Norm_counts_genes.txt`: normalized counts, for an estimated bulk profile obtained by averaging across cells.
 *   `readme.txt`: read this first — it states what the script actually did and its limitations.
 *   `<gene>_barplot_custom_design_*.pdf`, `<gene>_violin_custom_design_*.pdf` and `*_label_samples.pdf` for the genes given in `-g`, plus `label_samples.txt`.
 *   `violin_stats/`: the same violin plots with statistical tests attempted (`_violin_ttest_`, `_violin_wilcoxtest_`, `_violin_kruskaltest_`), with their own `readme.txt`.
 
 ---
 
-## Notes on options that change the output layout
+## Notes on options that may affect the layout
 
 *   **`-Ti yes`** (tidy for storage): raw fastqs are deleted, `.bam` files are converted to `.cram` (`conversion_bam_to_cram.txt` records the reference used and the command to reverse it), `indexes/` is removed and logs are compressed.
 *   **`-Txls yes`**: every result table is additionally written as `.xlsx`. This runs in Step 8 *before* the report is built, so the download links in `final_report.html` point at the spreadsheets.
