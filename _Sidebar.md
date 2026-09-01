@@ -2,5 +2,5 @@
 * [Installation & Setup](Installation)
 * [Quick Start & Minimal Examples](Quick-Start)
 * [Configuration & Parameters](Configuration)
-* [Output Directory Structure](Home#understanding-the-output-directory-structure)
+* [Output Directory Structure](Output-Structure)
 * [Pipeline Steps Explained](Pipeline-Steps)

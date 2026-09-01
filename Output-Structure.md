@@ -1,0 +1,169 @@
+# Understanding the Output Directory Structure
+
+When `reanalyzerGSE` finishes (or while it is still running) it creates a directory tree that organizes downloads, intermediate files and final results.
+
+Assuming you ran the pipeline with `-n MY_PROJECT -o OUTPUT_FOLDER`, everything is generated inside `OUTPUT_FOLDER/MY_PROJECT/`.
+
+## Start here: `final_report.html`
+
+```
+OUTPUT_FOLDER/MY_PROJECT/final_report.html
+```
+
+**This single file is the entry point to the whole run.** It is a Sphinx-built HTML report written at the top level of the project folder, and it links out to everything a user normally needs: the sample and condition summary, the detected layout and strandedness, the count matrices, the list of comparisons and their DEG tables, the volcano plots, the functional enrichment report, the QC PDFs and Qualimap/MultiQC reports, the preliminary rRNA QC, the pipeline timing and Gantt chart, the IGV instructions and the `exploreLocalDE` object.
+
+Open it with a browser (`firefox final_report.html`) and keep the rest of the folder next to it: the report links into sibling directories with relative paths, so `final_report.html` **must stay inside the project folder** to work. If you need to move or share the report, move or archive the whole `MY_PROJECT/` folder.
+
+The report is built from `sphinx_report/` (see below). `final_report.html` is a rewritten copy of `sphinx_report/html/index.html` whose links have been repointed so that it works from the project root.
+
+The four report-level sections that are most often missed:
+
+| Section | What it gives you |
+| --- | --- |
+| Pipeline timing | Wall-clock duration per step plus the total, and the Gantt chart of the same timeline |
+| Genome browser visualization (IGV) | Links to IGV plus a pre-configured `igvShinyApp.R` in the results folder |
+| Interactive exploration | Download link for `deResults.qs2`, to load into the `exploreLocalDE` Shiny app |
+| Preliminary rRNA QC | Bowtie2-based rRNA contamination estimate per sample |
+
+Optional AI insight boxes and a bibliographic context section are injected into this report when `-llm_endpoint` / `-ai_insights` / `-lit` were enabled.
+
+---
+
+## Top level of the project folder
+
+### Metadata and study information
+
+*   **`reads_study_info/`**: all metadata about the study, its samples and the inferred design. This is the folder to read when you want to know what the pipeline *thought* your experiment was.
+    *   `samples_info.txt`: the key file mapping sample names, SRR IDs and experimental conditions.
+    *   `organism.txt`, `study_title.txt`: detected or provided organism, and the study title.
+    *   `design_possible_*.txt`, `design_possible_full_*.txt`: automatically inferred experimental designs.
+    *   `phenodata_extracted.txt`, `*_series_matrix.txt.gz`: raw phenotypic data extracted from GEO.
+    *   `srr_ids.txt`, `sample_names.txt`: accessions and sample names used for downloading and naming.
+    *   `library_layout_info.txt`, `strand_info.txt`: single/paired layout and strandedness per sample.
+    *   `covariables.txt`, `batch_vector.txt`, `batch_biological_variables.txt`: covariables and batch vectors entering the DE model.
+    *   `alignment_summary.tsv`: per-sample alignment rates.
+    *   `genome_group_assignment.tsv`, `genome_annotation_assignment.tsv`: which sample went to which genome/annotation (see `-rG` below).
+    *   `gsm_manual_filter.txt`: samples excluded manually, if any.
+    *   `literature_cache/`: cached NCBI Gene/PubMed responses when `-lit` is used.
+
+*   **`strand_info.txt`**: top-level copy of how strandedness was resolved (Salmon library type, the compatible-fragment ratio and the sample used, or the manually provided value).
+*   **`phenotypic_data_samples.txt`**, **`possible_designs_all.txt`**: convenience copies of the phenodata and the full list of candidate designs.
+*   **`step_times.tsv`**: raw start/end epoch timestamps per step; the source of the timing table and the Gantt chart.
+
+### Reads and preprocessing
+
+*   **`raw_reads/`**: the raw `.fastq.gz` files. For local input this holds symlinks or the renamed/subsampled fastqs. With `-Ti yes` these are deleted at the end to save space.
+*   **`clean_reads_no_host/`**: (with `-Ar`) reads left after removing those aligning to a host/contaminant genome.
+*   **`fastp_out/`**: (with `-fp`, `-fpa`, `-fpt`) fastp `.html` / `.json` QC reports and logs for trimming and filtering.
+*   **`raw_reads_k2/`**: (with `-Dk`) Kraken2 classification logs and reports, together with the extracted fastqs keeping only the reads assigned to the target taxonomy.
+*   **`raw_reads_sortmerna/`**: (with `-Ds`) SortMeRNA output, with the rRNA-depleted reads under `out_noRNA/`.
+*   **`preliminar_rrna_qc/`**: rRNA contamination screen — R1 reads mapped against rRNA references with Bowtie2.
+    *   `rRNA_mapping_summary_R1.tsv`: per-sample rRNA mapping rates.
+    *   `rRNA_mapping_barplot.html`: interactive barplot of the same, linked from the report.
+*   **`strand_prediction/salmon_out/`**: the Salmon run used to predict strandedness when it was not provided.
+*   **`reads_group0/`, `reads_group1/`, …**: (with `-rG`) the per-genome-group read subsets.
+*   **`indexes/`**: generated aligner indices (STAR, HISAT2, Kallisto, Bowtie2), rRNA/SortMeRNA indices and any decompressed references. Removed in Step 9 when tidying.
+
+### Alignment, quantification and aggregated QC
+
+*   **`miARma_out0/`** (and `out1`, `out2`… one per annotation given to `-a`; `miARma_out_genome*/` for `-rG` groups): the working directory for alignment and quantification driven by miARma-seq.
+    *   `Pre_fastqc_results/`: FastQC on the reads before alignment, plus `list_of_files.txt`.
+    *   `star_results/` (or `hisat2_results`, `kallisto_results`, `salmon_results`): BAM/CRAM alignments, aligner logs, BigWig coverage tracks, and the Qualimap output in `bamqc_results/`, `rnaseqqc_results/` and `multibamqc_results/multisampleBamQcReport.html`. With `-Ti yes` the `.bam` files are converted to `.cram` (see `conversion_bam_to_cram.txt`).
+    *   `featurecounts_results/`: the raw per-sample count tables (`.tab`) from featureCounts.
+    *   `Post_fastqc_results/`: FastQC after processing.
+    *   `miARma_stat0.log`, `miARma_logfile0.log`: miARma-seq execution logs.
+*   **`multiqc_out/`**: the aggregated QC report across fastp, FastQC, the aligner, featureCounts and Qualimap.
+    *   `multiqc_report.html`: the MultiQC report. With `-llm_endpoint` and `multiqc` among `-ai_insights`, each section carries an AI annotation injected by `multiqc_ai.py`; on any failure the pipeline falls back to standard MultiQC.
+    *   `multiqc.log`: the MultiQC / wrapper log.
+*   **`miarma0.ini`**, **`miarma_genome0.ini`**: the generated miARma configuration files, useful for reproducing a run.
+
+### The report build
+
+*   **`sphinx_report/`**: the Sphinx project and its build.
+    *   `html/`: the built report tree, including copies of (or hard links to) the linked results. `conf.py`, `index.rst` and `sphinx.log` record how it was built.
+    *   With `-Tr yes` (default) `prune_sphinx_html.py` shrinks this tree afterwards: unlinked copies are dropped and linked ones are hard-linked back to the originals, so nothing is lost and every link keeps working.
+*   **`final_report.html`**: see the top of this page.
+
+### Logs
+
+*   **`R_process_reanalyzer.log`**, **`R_qc_figs.log`**, **`R_qc_figs_adjusted.log`**, **`R_convert_tables.log`**: execution of the R scripts for downstream analysis, QC plotting and table conversion. Each begins with the exact command line used, so a step can be replayed by hand.
+*   **`fastq_dl_log_parallel.txt`**: GNU parallel job log for the download step.
+
+---
+
+## `final_results_reanalysis0_<OUTPUT_FOLDER_NAME>/`
+
+**This is the most important folder for end users.** During the run it is named `final_results_reanalysis0`; in Step 9 it is renamed with the basename of your output folder appended. One folder per annotation, so multiple `-a` files give `final_results_reanalysis1_…`, and so on.
+
+### Count matrices (folder root)
+
+*   `Raw_counts_genes.txt`: aggregated raw read counts, all genes × all samples.
+*   `TPM_counts_genes.txt`, `RPKM_counts_genes.txt`, `CPM_counts_genes.txt`: normalized matrices.
+*   `*_counts_genes_categ.txt`: the same matrices with gene annotation/category columns appended.
+*   `TPM_counts_genes_log2_1_categ.txt`: the log2(TPM+0.1) table (also the input to the `counts` AI insight).
+*   `counts_adjusted.txt` and `{TPM,RPKM,CPM}_counts_adjusted_genes.txt`: batch/covariable-adjusted counts, when `-C` or batch correction was used.
+*   `expression_merged_{TPM,RPKM,CPM}.txt`: merged expression tables across comparisons.
+*   `*_annotation.txt`: gene annotation tables accompanying the matrices.
+*   `igvShinyApp.R`: a ready-to-run R Shiny IGV app, with the reference genome, annotation and BigWig folder pre-filled from this run. With `-rG` an `igvShinyApp_README.txt` documents the single-reference limitation.
+
+### `QC_and_others/`
+
+Review this folder first.
+
+*   `<MY_PROJECT>_norm_QC.pdf`: the main QC PDF — sample table, density plots, boxplots, library sizes, alignment categories, correlation, MDS/PCoA, PCA, heatmaps, dendrograms, top overrepresented genes, condition scatter and gene-body coverage. A second `<MY_PROJECT>_norm_adjusted_QC.pdf` is produced when adjusted counts exist.
+*   `tables/`: the numbers behind every figure in that PDF, as flat TSVs (`00_sample_targets.tsv`, `01_density_metrics.tsv`, `02_boxplots_*.tsv`, `03_library_sizes.tsv`, `04_alignment_categories.tsv`, `05_*_correlation.tsv`, `06_mds_coordinates.tsv`, `07_pca_coordinates.tsv`, `07_pca_variance.tsv`, `08_top250_variable_genes.tsv`, `09_dendrogram_distances.tsv`, `10_top_overrepresented_genes.tsv`, `11_top100_spearman_corr.tsv`, `12_condition_pairwise_means.tsv`, `13_gene_body_coverage.tsv`). Use these instead of reading values off the plots.
+*   `sections_norm/` (and `sections_norm_adjusted/`): the same QC PDF split into one PDF per section, generated when AI commentary on the QC PDF is requested.
+*   `<MY_PROJECT>_norm_QC_commented.pdf` and `QC_AI_commentary_slides.pdf`: the AI-annotated QC PDF and its commentary slides, when `qc_pdf` is among `-ai_insights`.
+*   `pipeline_gantt_chart.pdf`: visual timeline of the pipeline steps. It is refreshed at the very end of Step 9 so that it also covers Steps 8 and 9, and the copy inside the built report is updated too.
+*   `reads_numbers.txt`: read counts surviving each stage.
+*   `targets_info_file.txt`: the targets/design table actually used by edgeR/DESeq2.
+*   `qualimap_rnaseqqc_results/`: Qualimap RNA-seq QC collected for the report.
+*   `globalenvir.qs2`, `final_eset_object.qs2`: saved R environment and expression-set objects, reused by the QC and downstream scripts.
+
+### `DGE/` — differential expression, enrichment and networks
+
+*   `list_comp.txt`: the list of comparisons that were run.
+*   `DGE_analysis_comp1.txt`, `comp2.txt`, …: the main results table per comparison, with logFC, p-values, FDR and gene annotation.
+*   Filtered DEG lists per comparison, in both `_pval_05` and `_fdr_05` flavours, and split by direction:
+    `*_fdr_05.txt`, `*_fdr_05_logpos.txt`, `*_fdr_05_logneg.txt`, and a `*_Gene_IDs.txt` variant of each carrying identifiers only (handy as input to external tools).
+*   `Volcano_plot_*.pdf`: volcano plot per comparison.
+*   `Venn_diagram_complete.svg` / `.txt` and `Venn_diagram_combn_*`: overlap between comparisons, as figures and as the underlying gene lists.
+*   `HK_genes_normfinder_*`, `HK_genes_rho_*`, `HK_genes_combined_*`: candidate housekeeping genes ranked by NormFinder, by rho and combined (the report shows the top 10).
+*   `deResults.qs2`: a `SummarizedExperiment` bundling counts, DE results and enrichment — load it into the **exploreLocalDE** Shiny app for interactive exploration. `deResults_prepare_SE.log` records how it was built.
+*   `functional_enrichment_report.html`: a self-contained HTML report summarizing all GO, KEGG, Reactome and WikiPathways enrichment for every comparison.
+*   Per-comparison enrichment folders:
+    *   `DGE_analysis_comp1_funct_enrich_clusterProfiler/`: clusterProfiler results, with `go_figs/`, `kegg_paths_snapshots/` and `reactome_paths_snapshots/`.
+    *   `DGE_analysis_comp1_funct_enrichment/`: autoGO/enrichR results, with `enrichment_tables/`.
+    *   `DGE_analysis_comp1_funct_enrichment_panther/`: PANTHER results.
+    *   Which databases are queried by the autoGO/enrichR route is **exactly** the list in `-Df` / `-databases_function`; nothing is auto-added.
+    *   In Step 9 these folders are archived into **`funct_enrichment_analyses.tar.gz`** and removed, so unpack that archive if you need the detailed per-comparison output.
+*   `*.automatically_extracted_GO_terms.txt` / `*.automatically_extracted_KEGG_terms.txt`: term mappings pulled from a custom annotation, for non-model organisms.
+*   `network_analyses/`: (with `-Na yes`) note that this sits **inside `DGE/`**.
+    *   `WGCNA_*`: modules, module/trait correlations, hub genes and connectivity, and comparative GOBP module enrichment (`WGCNA_module_enrichment_GOBP_*`). Runs on all expressed genes, or on DEGs only with `-Wm degs`.
+    *   `GSEA/<metric>/`: GSEA tables and dotplots per database (`GSEA_GO_BP`, `GSEA_GO_MF`, `GSEA_GO_CC`, `GSEA_KEGG`, `GSEA_Reactome`, `GSEA_MSigDB_CP`, `GSEA_MSigDB_Reactome`), under one subfolder per ranking metric (`log2FC` and studentized `FDR`).
+    *   `STRINGdb_*`: PPI mapping, interaction tables, PPI enrichment tests and protein clusters, run separately for all, up- and down-regulated genes.
+    *   `BONOBO/results_*/`: de-novo network inference, when netzoopy/BONOBO is available.
+    *   `network_analyses_funct_enrichment.log`: the log for all of the above.
+*   `*.ai_insight.md`: the raw AI insight texts (design, counts, per-comparison DGE, enrichment, literature) that get injected as boxes into `final_report.html`.
+*   `literature/`: (with `-lit yes`) bibliographic context per comparison — `status.json` plus a folder per comparison with `for_llm.txt` and `pmids.txt`, built from NCBI Gene RefSeq summaries and recent linked PubMed papers.
+
+### Other optional result folders
+
+*   **`violin/`**: (when `-g` lists genes of interest) barplots and violin plots of those genes' expression, as both `.pdf` and interactive self-contained `.html`. Filenames encode the statistical test attempted (`_violin_ttest_`, `_violin_wilcoxtest_`, `_violin_kruskaltest_`); read `readme.txt` first — a plot that does not show the statistics named in its title means the test was not applicable to that distribution. `label_samples.txt` maps the sample labels used.
+*   **`deconvolution/`**: (when deconvolution is enabled) `BisqueRNA_results.txt`, `BisqueRNA_results.qs2` and `BisqueRNA_barplot.pdf` with estimated cell-type proportions.
+*   **`saseR_splicing/`** or **`IsoformSwitchAnalyzeR/`**: (with `-sO`) alternative splicing from BAMs (saseR), or isoform switching from kallisto quantifications.
+*   **`time_course_analyses/`**: (with `-Tc yes`) `DGE_limma_timecourse_T*_vs_T*.txt` contrasts and Mfuzz soft-clustering output (`mfuzz_plots.pdf`, `mfuzz_std_plot.pdf`, `mfuzz_cselection_plot.pdf`, `mfuzz_clusters_PCA.pdf`, `mfuzz_clusters_corrplot*.pdf`, `mfuzz_elements_clusters.txt`), plus its own enrichment folders (also archived into `funct_enrichment_analyses.tar.gz` in Step 9).
+
+---
+
+## Notes on options that change the output layout
+
+*   **`-Ti yes`** (tidy for storage): raw fastqs are deleted, `.bam` files are converted to `.cram` (`conversion_bam_to_cram.txt` records the reference used and the command to reverse it), `indexes/` is removed and logs are compressed.
+*   **`-Txls yes`**: every result table is additionally written as `.xlsx`. This runs in Step 8 *before* the report is built, so the download links in `final_report.html` point at the spreadsheets.
+*   **`-Tr no`**: keeps the un-pruned `sphinx_report/html/` tree, which duplicates most of the analysis and is considerably larger.
+*   **`-rG`** (genome groups): adds `reads_group*/` and `miARma_out_genome*/`, and records the mapping in `reads_study_info/genome_group_assignment.tsv`. The per-group count tables are merged into one matrix, so `final_results_reanalysis0_*/`, the DE analysis and the report are produced once for the whole cohort as usual.
+*   **`-a` with several annotations**: one `miARma_out<N>/` and one `final_results_reanalysis<N>_*/` per annotation.
+*   **`-llm_endpoint` + `-ai_insights`**: adds AI annotations to the MultiQC report, the Qualimap reports and the QC PDF, and injects insight boxes into `final_report.html` from the `*.ai_insight.md` files. All are opt-in and skipped entirely without `-llm_endpoint`.
+
+---
+*For further assistance, please refer to the [main repository README](https://github.com/BioinfoIPBLN/reanalyzerGSE) or open an [issue](https://github.com/BioinfoIPBLN/reanalyzerGSE/issues).*
