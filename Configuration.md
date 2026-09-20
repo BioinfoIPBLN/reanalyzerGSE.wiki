@@ -29,6 +29,17 @@ The parameters are divided into several main categories:
 *   **`reference_genome_groups` (`-rG`)**: Align different subsets of samples to *different* genomes, as semicolon-separated `label:regex:fasta` triplets. Requires a single annotation, so all samples end up in one shared feature space and the differential expression, enrichment and report still run once over the whole cohort. Incompatible with `-ri` and with the kallisto aligner. See the [README](https://github.com/BioinfoIPBLN/reanalyzerGSE#aligning-different-samples-to-different-reference-genomes) for the caveats.
 *   **`databases_function` (`-Df`)**: Comma-separated list of the **exact** databases used for the autoGO/enrichR functional enrichment of DEGs. This is the complete set — nothing is auto-added, so include pathway sets (`Reactome_2022`, `KEGG_2021_Mouse`, `WikiPathways_2019_Mouse`, …) yourself if you want them. Default: the three GO 2025 collections.
 
+### Human Orthologs & ENCODE Regulatory Context (non-human support)
+
+These options translate your organism's proteins to **HUMAN HGNC symbols** and then look the DEGs up in ENCODE for their regulatory regions and binding transcription factors. They are all opt-in and off by default; they need outbound internet access to `rest.uniprot.org` and `www.encodeproject.org`.
+
+*   **`proteome_faa` (`-faa`)**: absolute path to the analysed organism's protein FASTA (`.faa` or `.faa.gz`). Required by `ortho_detection`. Its identifiers must match the `protein_id` attributes in the annotation, or the headers must carry a gene identifier (`GN=`, `gene_symbol:`, `gene=`, `[gene=...]`). For a mouse run, the Ensembl `*.pep.all.fa` works directly.
+*   **`ortho_detection` (`-od`)**: detect the **human** orthologs of the organism's proteins. One of `no` (default), `DIAMOND_RBH`, `DIAMOND_BH`, `RBH`, `BH`. Any value other than `no` activates the step (requires `proteome_faa`) and writes results into `<results>/orthologs_human/`. `DIAMOND_*` is the recommended, practical choice; `RBH`/`BH` use BLAST+ and are far slower. Skipped, with a note, when the organism already is *Homo sapiens*.
+*   **`ortho_human_proteome` (`-odH`)**: human reference proteome to detect orthologs against. Empty (default) = the UniProt human reference proteome (**UP000005640, reviewed**) is downloaded once and cached. Whatever is used must carry gene symbols, because ENCODE keys on HGNC symbols.
+*   **`ortho_detection_args` (`-oda`)**: args passed to `ortho_human.py` (default `--sensitivity-mode fast`): `--eval 1E-5`, `--sensitivity-mode MODE` (`fast`, `mid-sensitive`, `sensitive`, `very-sensitive`, `ultra-sensitive`), `--min-identity N`, `--force` (re-search instead of reusing cached pairs), `--keep-work`.
+*   **`encode_regulatory` (`-enc`)**: look the DEGs up in ENCODE (`yes` or `no`, default) via the ENCODE-rE2G element-gene links and ENCODE TF ChIP-seq. For non-human organisms this requires `ortho_detection` (ENCODE needs HGNC symbols). Results land in `<results>/DGE/encode/` plus a report section. Needs outbound access to `www.encodeproject.org`.
+*   **`encode_args` (`-enca`)**: args passed to `encode_regulatory.py` (default `--genes-per-sense 25 --biosample K562`): `--biosample TERM[,TERM]` (choose one close to your tissue; run with `--list-biosamples` to see them), `--re2g-accession ENCSR...`, `--re2g-file ENCFF...`, `--genes-per-sense N` (top N DEGs per direction, ranked by FDR), `--fdr F`, `--max-elements-per-gene N`, `--max-regions N` (hard cap on the per-region HTTP requests, default 1500), `--extra-assays "…"` (default `DNase-seq,ATAC-seq,Histone ChIP-seq`; empty string for TF ChIP-seq only), `--pause S`, `--list-biosamples`.
+
 ### Metadata & Experimental Design
 *   **`organism` (`-O`)**: The scientific name of the organism (e.g., `Homo_sapiens`). If not provided for local data, an interactive prompt will ask for it.
 *   **`design_custom_local` (`-D`)**: Manually specify the experimental design for local data (comma-separated list matching the sample order).
@@ -36,6 +47,13 @@ The parameters are divided into several main categories:
 
 ### Processing & Performance
 *   **`aligner` (`-A`)**: The alignment software to use (`star`, `hisat2`, or `kallisto`). Default is `star`.
+
+#### BAM Filtering, featureCounts & Aligner Arguments
+*   **`bam_mapq_threshold` (`-mQ`)**: min MAPQ for `samtools view -q` when building the BAM (0 = no filter, default). **Note:** the featureCounts MAPQ cutoff is separate — it is the `-Q` inside `featureCounts_extra_args`.
+*   **`bam_exclude_flags` (`-Fex`) / `bam_require_flags` (`-Freq`)**: `samtools -F` / `-f` flag filtering (e.g. `4` unmapped, `2308` unmapped+secondary+supplementary; require `2` for properly-paired). **`bam_dedup` (`-Fdup`)**: `no`/`samtools`/`picard`/`picard_optical` duplicate removal. **`bam_custom_filter` (`-Fcust`)**: custom shell command piped over the SAM text.
+*   **`featureCounts_extra_args` (`-Ofc`)**: appended to the featureCounts command (default `-M -O -C -B -Q 10`). `-Q 10` drops multi-mapping reads (STAR scores them ≤3), so drop/lower it to let `-M` count them. **`counts_custom_gene_filter` (`-Fgene`)**: shell command to drop gene rows from the count tables. **`bam_normalization` (`-bN`)**: coverage-track normalization for the bigWig tracks (`RPKM`/`CPM`/`BPM`/`RPGC`).
+*   **`hisat2_extra_args` (`-Ah`) / `star_extra_args` (`-As`) / `kallisto_extra_args` (`-Ak`)**: per-aligner verbatim extra arguments. Only the one matching `aligner` is used. `hisat2_extra_args` defaults to `--very-sensitive`; if you re-run an old config that predates this, add `hisat2_extra_args: "--very-sensitive"` to keep prior alignment behavior.
+
 *   **`differential_expr_soft` (`-Des`)**: Software for differential expression analysis (`edgeR` or `DESeq2`). Default is `edgeR`.
 *   **`cores` (`-p`)**: Number of CPU cores to use for multithreading.
 *   **`memory_max` (`-M`)**: Max RAM memory to be used in bytes (default is ~240GB).

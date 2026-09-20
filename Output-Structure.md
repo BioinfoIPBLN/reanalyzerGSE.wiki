@@ -132,6 +132,7 @@ Review this folder first.
     *   `DGE_analysis_comp1_funct_enrichment/`: autoGO/enrichR results, with `enrichment_tables/`.
     *   `DGE_analysis_comp1_funct_enrichment_panther/`: PANTHER results.
     *   Which databases are queried by the autoGO/enrichR route is **exactly** the list in `-Df` / `-databases_function`; nothing is auto-added.
+    *   The `GO_description_*` tables come in three flavours: `_all_` (all DEGs), `_logpos_` (up-regulated only) and `_logneg_` (down-regulated only), at FDR `_01` and `_05`, plus `_level_2_..._groupGO_*` coarse GroupGO views — so each enriched process is reported with its direction.
     *   In Step 9 these folders are archived into **`funct_enrichment_analyses.tar.gz`** and removed, so unpack that archive if you need the detailed per-comparison output.
 *   `*.automatically_extracted_GO_terms.txt` / `*.automatically_extracted_KEGG_terms.txt`: term mappings pulled from a custom annotation, for non-model organisms.
 *   `network_analyses/`: (with `-Na yes`) note that this sits **inside `DGE/`**.
@@ -142,6 +143,28 @@ Review this folder first.
     *   `network_analyses_funct_enrichment.log`: the log for all of the above.
 *   `*.ai_insight.md`: the raw AI insight texts (design, counts, per-comparison DGE, enrichment, literature) that get injected as boxes into `final_report.html`.
 *   `literature/`: (with `-lit yes`) bibliographic context per comparison — `status.json` plus a folder per comparison with `for_llm.txt` and `pmids.txt`, built from NCBI Gene RefSeq summaries and recent linked PubMed papers.
+*   `encode/`: (with `-enc`/`-encode_regulatory`) the ENCODE regulatory lookup for each comparison:
+    *   `biosamples.tsv` — the ENCODE rE2G annotation(s) used (`accession`, `biosample`, `file`, `genes`, `elements`).
+    *   `unmapped.tsv` — DEGs with no usable human symbol (not queried).
+    *   `status.json` — parameters (`organism`, `genes_per_sense`, `fdr`, `max_elements_per_gene`, `extra_assays`) and a per-comparison summary (`elements`, `tfs`, `tf_is_deg`, `usable`).
+    *   `<comparison>/elements.tsv` — regulatory elements per DEG.
+    *   `<comparison>/tfs.tsv` — ENCODE TF ChIP-seq peaks per element.
+    *   `<comparison>/tf_summary.tsv` — one row per TF, with its DEG status (`TF_is_DEG`).
+    *   `<comparison>/assays.tsv` — other ENCODE assays over the same regions (when enabled).
+
+### `orthologs_human/` (with `-od`/`-ortho_detection`)
+
+Top-level folder of `<results>/` holding the human-ortholog mapping (all tab-separated):
+*   `orthologs_human.tsv` — the detected pairs: query organism's proteins → human proteins/symbols (main lookup table).
+*   `gene_to_human.tsv` — `query_gene → human_symbol` (+ human gene id) map; read by the ENCODE step to translate DEGs.
+*   `gene_to_protein.tsv` — `query_gene → query_protein` mapping.
+*   `orthologr_pairs_<METHOD>.tsv` — the raw reciprocal-best-hit / best-hit pair file from orthologr (e.g. `orthologr_pairs_DIAMOND_RBH.tsv`).
+*   `status.json` — parameters used (`organism`, `method`, `eval`, `sensitivity_mode`, `min_identity`, query/human proteome paths) and counts (`pairs`, `genes_with_ortholog`, `usable`).
+
+### Caches under `reads_study_info/`
+*   `reads_study_info/orthologs_cache/` — cached human reference proteome (`human_reference_proteome_uniprot.faa.gz`), the DIAMOND/BLAST working databases, and the cached ortholog pairs (reused on re-run; pass `--force` to re-search).
+*   `reads_study_info/encode_cache/` — cached ENCODE element-region / TF responses (per-region JSON); on a re-run only newly-requested regions are fetched.
+*   These live in the **project folder** (per run), so re-runs of the same project reuse them.
 
 ### Other optional result folders
 
