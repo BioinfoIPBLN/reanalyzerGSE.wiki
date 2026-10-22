@@ -43,7 +43,7 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 ### Metadata & Experimental Design
 *   **`organism` (`-O`)**: The scientific name of the organism (e.g., `Homo_sapiens`). If not provided for local data, an interactive prompt will ask for it.
 *   **`design_custom_local` (`-D`)**: Manually specify the experimental design for local data (comma-separated list matching the sample order).
-*   **`covariables` (`-C`)**: Comma-separated list of covariables to include in the differential expression model (e.g., for batch effect correction).
+*   **`covariables` (`-C`)** / **`covariables_format` (`-Cf`)**: covariables of the differential expression model, one comma-separated list per covariable (one value per sample, in the order of `samples_info.txt`), several separated by `;`, e.g. `"1,1,2,2;F,M,F,M"` with `-Cf "num;fact"`. A covariable that is constant or confounded with the condition in a design is left out of that design, with a note in the log. Without `-C`, a batch vector given with `-b yes` is used as a factor covariable unless it is confounded with the condition.
 
 ### Processing & Performance
 *   **`aligner` (`-A`)**: The alignment software to use (`star`, `hisat2`, or `kallisto`). Default is `star`.
@@ -51,10 +51,16 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 #### BAM Filtering, featureCounts & Aligner Arguments
 *   **`bam_mapq_threshold` (`-mQ`)**: min MAPQ for `samtools view -q` when building the BAM (0 = no filter, default). **Note:** the featureCounts MAPQ cutoff is separate — it is the `-Q` inside `featureCounts_extra_args`.
 *   **`bam_exclude_flags` (`-Fex`) / `bam_require_flags` (`-Freq`)**: `samtools -F` / `-f` flag filtering (e.g. `4` unmapped, `2308` unmapped+secondary+supplementary; require `2` for properly-paired). **`bam_dedup` (`-Fdup`)**: `no`/`samtools`/`picard`/`picard_optical` duplicate removal. **`bam_custom_filter` (`-Fcust`)**: custom shell command piped over the SAM text.
+*   **`bam_filter_pairs` (`-Fpair`)**: in paired-end runs, keep a fragment only when both mates pass the BAM filters above (`yes`, default since v4.2.0) or filter every alignment on its own (`no`, the earlier behaviour, which leaves orphan mates still flagged as properly paired).
+*   **`spliced_alignment` (`-Sa`)**: `auto` (default) switches intron search off (`--no-spliced-alignment` for hisat2, `--alignIntronMax 1` for STAR) when fewer than 1% of the annotated transcripts have more than one exon, as in bacteria or trypanosomatids; `yes` always allows spliced alignment, `no` always switches it off.
 *   **`featureCounts_extra_args` (`-Ofc`)**: appended to the featureCounts command (default `-M -O -C -B -Q 10`). `-Q 10` drops multi-mapping reads (STAR scores them ≤3), so drop/lower it to let `-M` count them. **`counts_custom_gene_filter` (`-Fgene`)**: shell command to drop gene rows from the count tables. **`bam_normalization` (`-bN`)**: coverage-track normalization for the bigWig tracks (`RPKM`/`CPM`/`BPM`/`RPGC`).
-*   **`hisat2_extra_args` (`-Ah`) / `star_extra_args` (`-As`) / `kallisto_extra_args` (`-Ak`)**: per-aligner verbatim extra arguments. Only the one matching `aligner` is used. `hisat2_extra_args` defaults to `--very-sensitive`; if you re-run an old config that predates this, add `hisat2_extra_args: "--very-sensitive"` to keep prior alignment behavior.
+*   **`hisat2_extra_args` (`-Ah`) / `star_extra_args` (`-As`) / `kallisto_extra_args` (`-Ak`)**: per-aligner verbatim extra arguments. Only the one matching `aligner` is used. The template sets `hisat2_extra_args: "--very-sensitive --no-softclip"`: with `--very-sensitive` alone, hisat2 accepts alignments that keep only a 10-25 bp anchor and soft-clip the rest, so reads of other organisms align by chance (the log warns when `--no-softclip` is missing). Configs written before August 2026 have no `hisat2_extra_args` and run hisat2 at its default sensitivity.
 
-*   **`differential_expr_soft` (`-Des`)**: Software for differential expression analysis (`edgeR` or `DESeq2`). Default is `edgeR`.
+*   **`differential_expr_soft` (`-Des`)**: engine for differential expression: `edgeR` (default, quasi-likelihood F-test), `DESeq2` (Wald test), `limma` (voom with robust empirical Bayes) or `wilcoxon` (rank-sum test on TMM-normalised CPM, for cohorts of roughly 8 or more samples per condition; ignores covariables and `lfc_threshold`). All engines see the same filtered counts, design and comparisons and write the same tables.
+*   **`edger_test` (`-eT`)**: `ql` (default) or `exact`, the exactTest used without covariables up to v4.1.0, to reproduce older results.
+*   **`lfc_threshold` (`-lfc`)**: minimum |log2FC| to test against (default 0). Above 0, edgeR glmTreat, DESeq2 `lfcThreshold` or limma treat test whether the change exceeds the threshold, which is the valid way to require a minimum fold change.
+*   **`lfc_shrink` (`-lfS`)**: with DESeq2, add a `shrunkLFC` column from `lfcShrink` (`ashr`), for ranking and plotting (`no` by default).
+*   **`filter` (`-f`)**: gene filter before normalisation and DE: `filterbyexpr` (default since v4.2.0, edgeR's filterByExpr, adapting to library sizes and group sizes), `standard` (CPM > 1 in 3 samples, or `standard,X`), `bin` (any count) or a number (raw count sum per group).
 *   **`cores` (`-p`)**: Number of CPU cores to use for multithreading.
 *   **`memory_max` (`-M`)**: Max RAM memory to be used in bytes (default is ~240GB).
 *   **`number_parallel` (`-P`)**: Number of files/samples to process in parallel.
@@ -64,6 +70,7 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 *   **`functional_enrichment_analyses` (`-fe`)**: Whether to perform GO/KEGG/Reactome enrichment (`yes` or `no`).
 *   **`network_analyses` (`-Na`)**: Whether to perform Weighted Gene Co-expression Network Analysis (WGCNA), pathway GSEA (GO, KEGG, Reactome, MSigDB C2:CP), STRINGdb mapping, and BONOBO network inference (`yes` or `no`).
 *   **`wgcna_mode` (`-Wm`)**: WGCNA mode: `all` (canonical, runs on all expressed genes, default) or `degs` (runs on DEGs only, per comparison).
+*   **`wgcna_max_genes` (`-Wg`)**: WGCNA keeps only this many most variable genes (5000 by default, `0` for all); they are also the background of the module enrichment.
 *   **`time_course` (`-Tc`)**: Whether to perform specific time-course clustering analyses (`yes` or `no`).
 *   **`splicing_option` (`-sO`)**: Alternative splicing / isoform switching analysis — `saseR` (from BAMs) or `IsoformSwitchAnalyzeR` (requires kallisto quantifications).
 *   **`alignment_removal` (`-Ar`)**: Genome to map against in order to discard host/contaminant reads before the main alignment.

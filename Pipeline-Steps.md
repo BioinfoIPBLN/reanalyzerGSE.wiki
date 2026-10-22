@@ -23,7 +23,8 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 ## Step 4: R Processing & Differential Expression
 *   **4**: Executes the core R script (`R_process_reanalyzer_GSE.R`).
     *   Generates count matrices (Raw, TPM, RPKM, CPM).
-    *   Performs Differential Gene Expression (DGE) analysis using `edgeR` or `DESeq2`.
+    *   Filters genes (`filterByExpr` by default) and performs Differential Gene Expression (DGE) analysis with `edgeR` (quasi-likelihood), `DESeq2`, `limma` (voom) or a Wilcoxon rank-sum test, recording the test of each comparison in `DGE/de_methods.txt`.
+    *   With `-los`, repeats the DE without each combination of the given samples (`DGE/leave_out/`).
     *   Generates the PDF containing QC plots (PCA, dispersion, etc.).
     *   Creates Volcano plots and Venn diagrams.
 *   **4b**: (Optional) Performs splicing analyses. Supports `saseR` (using BAMs) or `IsoformSwitchAnalyzeR` (requires `kallisto` quantifications).
@@ -37,7 +38,7 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   Skipped for an index when that analysis found 0 significant DEGs (FDR < 0.05) across all comparisons.
 *   If `-llm_endpoint` is provided, generates the opt-in AI insights selected with `-ai_insights` (study design, expression landscape from the log2(TPM+0.1) table, per-comparison DEG summaries and enrichment narratives) as `*.ai_insight.md` files in the `DGE/` folder, later injected as boxes into the final report.
 *   If `-Na yes` is provided, executes the integrated functional network analyses pipeline (`R_functional_network_analyses.R`):
-    *   **WGCNA**: Runs canonical Weighted Gene Co-expression Network Analysis on all expressed genes (or on DEGs only if `-Wm degs` is selected), identifies modules and hub genes, and performs comparative GOBP module enrichment.
+    *   **WGCNA**: Runs canonical Weighted Gene Co-expression Network Analysis on the most variable expressed genes (5000 by default, `-Wg`; or on DEGs only if `-Wm degs` is selected), identifies modules and hub genes, and performs comparative GOBP module enrichment.
     *   **GSEA**: Conducts Gene Set Enrichment Analysis across multiple databases (GO, KEGG, Reactome, and MSigDB C2:CP collections) using two ranking metrics (`log2FC` and studentized `FDR`), producing rich output tables and dotplots.
     *   **STRINGdb**: Maps protein-protein interactions (PPI) from significant DEGs, run separately for all, up-regulated, and down-regulated genes, and identifies protein clusters.
     *   **BONOBO**: (If netzoopy is installed) Performs de-novo network inference.
@@ -54,7 +55,8 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   Renders a preliminary Gantt chart of Steps 1-7 so it is available to the report build.
 *   If `-llm_endpoint` is provided, adds the AI annotations that depend on finished QC output: `qualimap_ai.py` annotates the Qualimap reports, and `qc_pdf_ai.py` annotates the QC PDF (using the per-section PDFs in `QC_and_others/sections_norm*/` and the numbers in `QC_and_others/tables/`), producing `*_QC_commented.pdf` and `QC_AI_commentary_slides.pdf`.
 *   (Optional) Converts output `.txt`/`.tsv` tables to `.xlsx` if `-Txls yes` is used. This happens *before* the report is built, so the download links in the report point at the spreadsheets.
-*   Runs `scripts/sphinx_report.sh`, which compiles all the results into a navigable HTML report under `sphinx_report/` and then writes **`final_report.html`** at the top level of the project folder. That file is the entry point to the run: it is a copy of `sphinx_report/html/index.html` with its links repointed so it works from the project root, so it has to stay inside the project folder.
+*   Records the tool and package versions and the reference checksums in `provenance/` (the options of each invocation are recorded there when the run starts).
+*   Runs `scripts/sphinx_report.sh`, which compiles all the results into a navigable HTML report under `sphinx_report/` and writes **`final_report.html`** next to it, a copy of `sphinx_report/html/index.html` with its links repointed. Step 9 moves both into the results folder, `final_results_reanalysis0_<OUTPUT_FOLDER_NAME>/`; keep them together, since the links are relative.
 *   With `-Tr yes` (default) `scripts/prune_sphinx_html.py` then shrinks the built `sphinx_report/html/` tree: Sphinx copies whole result folders into it, so the copies no page links to are dropped and the linked ones are hard-linked back to their originals. Nothing is lost and every link keeps working.
 
 ## Step 9: Cleanup
