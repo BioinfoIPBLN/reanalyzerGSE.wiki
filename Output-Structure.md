@@ -7,17 +7,20 @@ Assuming you ran the pipeline with `-n MY_PROJECT -o OUTPUT_FOLDER`, everything 
 ## Start here: `final_report.html`
 
 ```
-OUTPUT_FOLDER/MY_PROJECT/final_report.html
+OUTPUT_FOLDER/MY_PROJECT/final_results_reanalysis0_<OUTPUT_FOLDER_NAME>/final_report.html
 ```
 
-**This single file is the entry point to the whole run.** It is a Sphinx-built HTML report written at the top level of the project folder, and it links out to everything a user normally needs: the sample and condition summary, the detected layout and strandedness, the count matrices, the list of comparisons and their DEG tables, the volcano plots, the functional enrichment report, the QC PDFs and Qualimap/MultiQC reports, the preliminary rRNA QC, the pipeline timing and Gantt chart, the IGV instructions and the `exploreLocalDE` object.
+**This single file is the entry point to the whole run.** It is a Sphinx-built HTML report with foldable sections, and it links out to everything a user normally needs: the sample and condition summary, the sample outlier check, the detected layout and strandedness, the count matrices, the list of comparisons with the test, gene filter and samples used for each, the DEG tables, the leave-out runs, the volcano plots and Venn diagrams, the functional enrichment report, the QC PDFs and Qualimap/MultiQC reports, the preliminary rRNA QC, the pipeline timing and Gantt chart, the provenance of the run, the IGV instructions and the `exploreLocalDE` object.
 
-Open it with a browser and keep the rest of the folder next to it: the report links relative paths, so `final_report.html` **must stay inside the project folder** to work. If you need to move or share the report, move or archive the whole `MY_PROJECT/` folder.
+The report sits in the results folder, next to the `sphinx_report/` folder it links to (Step 9 moves both there from the project folder; during the run they are at the top level). The links are relative, so keep `final_report.html` and `sphinx_report/` together: to move or share the report, move or archive the whole results folder.
 
-The four report-level sections include:
+Some of the report sections:
 | Section | Output |
 | --- | --- |
+| Sample outlier check | Per-sample robust z-score of the within-condition correlation, and the genes 2x/4x above or below the other replicates (see `sample_outliers/` below) |
+| Differentially Expressed Genes | Comparisons, the test/filter/samples of each (`DGE/de_methods.txt`), the DEG tables and, with `-los`, the leave-out runs |
 | Pipeline timing | Wall-clock duration per step plus the total, and the Gantt chart of the same timeline |
+| Provenance | Version, commit and container, the options of every invocation (downloadable YAML), tool and package versions, reference checksums |
 | Genome browser visualization (IGV) | Links to IGV plus a pre-configured `igvShinyApp.R` in the results folder |
 | Interactive exploration | Download link for `deResults.qs2`, to load into the `exploreLocalDE` Shiny app |
 | Preliminary rRNA QC | Bowtie2-based rRNA contamination estimate per sample |
@@ -47,6 +50,16 @@ Optional AI insight boxes and a bibliographic context section are injected into 
 *   **`phenotypic_data_samples.txt`**, **`possible_designs_all.txt`**: convenience copies of the phenodata and the full list of candidate designs.
 *   **`step_times.tsv`**: raw start/end epoch timestamps per step; the source of the timing table and the Gantt chart.
 
+### Provenance
+
+*   **`provenance/`**: how the results were produced (since v4.2.0).
+    *   `run_parameters_<YYYYmmdd_HHMMSS>.yaml`: the options in effect at each invocation of the pipeline, with command line, YAML and defaults merged. Give it back to `-options` to repeat the analysis (set `debug_step` to `all` for a full run). `llm_endpoint` and `llm_api_key` are never recorded.
+    *   `run_parameters_latest.yaml`: a copy of the most recent one.
+    *   `run_history.tsv`: one line per invocation (date, version, commit, step it started from, end step, host, container image, parameters file). A resumed run shows the step it resumed at.
+    *   `tool_versions.txt`: pipeline version, commit, the tag or commit the image was built from, container, host, and the versions of the aligners, samtools, featureCounts, fastp, FastQC, MultiQC, R, Python and other tools. Rewritten each time the report is built.
+    *   `R_packages.txt`, `python_packages.txt`: versions of the main R/Bioconductor packages and of every Python package.
+    *   `reference_checksums.tsv`: MD5 and size of the genome(s), annotation(s), transcripts and other reference files used; Kraken2 databases are listed with size and date only.
+
 ### Reads and preprocessing
 
 *   **`raw_reads/`**: the raw `.fastq.gz` files. For local input this holds symlinks or the renamed/subsampled fastqs. With `-Ti yes` these are deleted at the end to save space.
@@ -65,7 +78,7 @@ Optional AI insight boxes and a bibliographic context section are injected into 
 
 *   **`miARma_out0/`** (and `out1`, `out2`… one per annotation given to `-a`; `miARma_out_genome*/` for `-rG` groups): the working directory for alignment and quantification driven by miARma-seq.
     *   `Pre_fastqc_results/`: FastQC on the reads before alignment, plus `list_of_files.txt`.
-    *   `star_results/` (or `hisat2_results`, `kallisto_results`, `salmon_results`): BAM/CRAM alignments, aligner logs, BigWig coverage tracks, and the Qualimap output in `bamqc_results/`, `rnaseqqc_results/` and `multibamqc_results/multisampleBamQcReport.html`. With `-Ti yes` the `.bam` files are converted to `.cram` (see `conversion_bam_to_cram.txt`).
+    *   `star_results/` (or `hisat2_results`, `kallisto_results`, `salmon_results`): BAM/CRAM alignments, aligner logs, BigWig coverage tracks, and the Qualimap output in `bamqc_results/`, `rnaseqqc_results/` and `multibamqc_results/multisampleBamQcReport.html`. With `-Ti yes` the `.bam` files are converted to `.cram` (see `conversion_bam_to_cram.txt`). With `-Su yes` the unaligned reads are saved here too: `<sample>_no_aligned*.fastq.gz` from hisat2, `<sample>_STAR_Unmapped.out.mate*.gz` from STAR.
     *   `featurecounts_results/`: the raw per-sample count tables (`.tab`) from featureCounts.
     *   `Post_fastqc_results/`: FastQC after processing.
     *   `miARma_stat0.log`, `miARma_logfile0.log`: miARma-seq execution logs.
@@ -76,9 +89,7 @@ Optional AI insight boxes and a bibliographic context section are injected into 
 
 ### The report build
 
-*   **`sphinx_report/`**: the Sphinx project and its build.
-    *   With `-Tr yes` (default), the pipeline shrinks this tree at the end
-*   **`final_report.html`**
+*   **`sphinx_report/`** and **`final_report.html`**: built here in Step 8, then moved into the results folder in Step 9 (see *Start here*). With `-Tr yes` (default), the pipeline shrinks `sphinx_report/html/` at the end by dropping the copies no page links to.
 
 ### Logs
 
@@ -106,9 +117,11 @@ During the run it is named `final_results_reanalysis0`; in Step 9 it is renamed 
 
 Review this folder first.
 
-*   `<MY_PROJECT>_norm_QC.pdf`: the main QC PDF — sample table, density plots, boxplots, library sizes, alignment categories, correlation, MDS/PCoA, PCA, heatmaps, dendrograms, top overrepresented genes, condition scatter and gene-body coverage. A second `<MY_PROJECT>_norm_adjusted_QC.pdf` is produced when adjusted counts exist.
-*   `tables/`: the numbers behind every figure in that PDF, as flat TSVs (`00_sample_targets.tsv`, `01_density_metrics.tsv`, `02_boxplots_*.tsv`, `03_library_sizes.tsv`, `04_alignment_categories.tsv`, `05_*_correlation.tsv`, `06_mds_coordinates.tsv`, `07_pca_coordinates.tsv`, `07_pca_variance.tsv`, `08_top250_variable_genes.tsv`, `09_dendrogram_distances.tsv`, `10_top_overrepresented_genes.tsv`, `11_top100_spearman_corr.tsv`, `12_condition_pairwise_means.tsv`, `13_gene_body_coverage.tsv`). Use these instead of reading values off the plots.
-*   `sections_norm/` (and `sections_norm_adjusted/`): the same QC PDF split into one PDF per section, generated when AI commentary on the QC PDF is requested.
+*   `<MY_PROJECT>_norm_QC.pdf`: the main QC PDF — sample table, density plots, boxplots, library sizes, alignment categories, correlation, MDS/PCoA, PCA, heatmaps, dendrograms, top overrepresented genes, condition scatter and gene-body coverage. A second `<MY_PROJECT>_adjusted_QC.pdf` is produced when adjusted counts exist.
+*   `README_QC_<MY_PROJECT>_<norm|adjusted>.txt`: the blocks of each QC PDF in order, one sentence each; only the blocks actually produced are listed.
+*   `sample_outliers/`: the sample outlier check. `sample_outlier_summary_<norm|adjusted>.tsv` has one row per sample: the median Pearson correlation of its log2-CPM with the other samples of its condition, as a robust z-score (flagged `outlier` at z <= -3, `check` at z <= -2), and the number of genes at least 2x or 4x above the highest, or below the lowest, of the other replicates. The gene lists behind those counts are in `genes_<norm|adjusted>/`, and `README_sample_outliers_<norm|adjusted>.txt` defines every column. No sample is removed automatically; `-pR` does that, and `-los auto` reruns the DE without the flagged samples.
+*   `tables/` (and `tables_adjusted/` for the adjusted QC PDF): the numbers behind every figure in that PDF, as flat TSVs (`00_sample_targets.tsv`, `01_density_metrics.tsv`, `02_boxplots_*.tsv`, `03_library_sizes.tsv`, `04_alignment_categories.tsv`, `05_*_correlation.tsv`, `06_mds_coordinates.tsv`, `07_pca_coordinates.tsv`, `07_pca_variance.tsv`, `08_top250_variable_genes.tsv`, `09_dendrogram_distances.tsv`, `10_top_overrepresented_genes.tsv`, `11_top100_spearman_corr.tsv`, `12_condition_pairwise_means.tsv`, `13_gene_body_coverage.tsv`). Use these instead of reading values off the plots.
+*   `sections_norm/` (and `sections_adjusted/`): the same QC PDF split into one PDF per section, generated when AI commentary on the QC PDF is requested.
 *   `<MY_PROJECT>_norm_QC_commented.pdf` and `QC_AI_commentary_slides.pdf`: the AI-annotated QC PDF and its commentary slides, when `qc_pdf` is among `-ai_insights`.
 *   `pipeline_gantt_chart.pdf`: visual timeline of the pipeline steps. It is refreshed at the very end of Step 9 so that it also covers Steps 8 and 9, and the copy inside the built report is updated too.
 *   `reads_numbers.txt`: read counts surviving each stage.
@@ -119,16 +132,20 @@ Review this folder first.
 ### `DGE/` — differential expression, enrichment and networks
 
 *   `list_comp.txt`: the list of comparisons that were run.
-*   `DGE_analysis_comp1.txt`, `comp2.txt`, …: the main results table per comparison, with logFC, p-values, FDR and gene annotation.
+*   `de_methods.txt`: one row per comparison with the contrast, the test actually used (engine, model formula with any covariables, fold-change threshold), the gene filter and the number of samples per condition (since v4.2.0).
+*   `DGE_analysis_comp1.txt`, `comp2.txt`, …: the main results table per comparison. Columns: `Gene_ID`, `Length`, `logFC<A>__VS__<B>` (positive = higher in A), `logCPM`, the test statistic of the engine (`F` for edgeR quasi-likelihood, `stat` for DESeq2, `t` for limma, `W` for Wilcoxon; none for edgeR exactTest), `PValue` and `FDR`, plus `shrunkLFC` with `-Des DESeq2 -lfS yes`. Genes removed by DESeq2's independent filtering get PValue and FDR of 1.
+*   `DGE_analysis_comp1_merged_{RPKM,TPM,CPM}.txt`, …: the same table merged with the expression of the samples of that comparison and with the annotation (GTF attributes, coordinates, and GO/KEGG terms when available).
+*   `DGE_analysis_comp1.qs2`, …: the R environment of each comparison, reused by the leave-out runs and the time-course step.
 *   Filtered DEG lists per comparison, in both `_pval_05` and `_fdr_05` flavours, and split by direction:
     `*_fdr_05.txt`, `*_fdr_05_logpos.txt`, `*_fdr_05_logneg.txt`, and a `*_Gene_IDs.txt` variant of each carrying identifiers only (handy as input to external tools).
 *   `Volcano_plot_*.pdf`: volcano plot per comparison.
-*   `Venn_diagram_complete.svg` / `.txt` and `Venn_diagram_combn_*`: overlap between comparisons, as figures and as the underlying gene lists.
+*   `venn_diagrams.tar`: overlap between comparisons — `Venn_diagram_complete.svg` / `.txt` (all comparisons, up to 7, with the genes of every region) and `Venn_diagram_combn_*.png` (every set of 4). `list_combn.txt`, next to the archive, gives the comparisons in each set. The report shows them and links the archive.
+*   `leave_out/`: (with `-los`/`leave_out_samples`) the DE repeated without each non-empty combination of the given samples (at most 63 runs), for comparison only. `leave_out_summary.tsv` has one row per run and comparison (DEGs up/down, DEGs kept, lost and gained against the main run, sign flips, logFC correlation); `without_<samples>/comp<N>_changes.tsv` lists the lost and gained genes; `stable_DEGs_comp<N>.tsv` and `stable_DEGs_summary.tsv` give the main-run DEGs that stay significant in every run; `README_leave_out.txt` explains every column.
 *   `HK_genes_normfinder_*`, `HK_genes_rho_*`, `HK_genes_combined_*`: candidate housekeeping genes ranked by NormFinder, by rho and combined (the report shows the top 10).
 *   `deResults.qs2`: a `SummarizedExperiment` bundling counts, DE results and enrichment — load it into the **exploreLocalDE** Shiny app for interactive exploration. `deResults_prepare_SE.log` records how it was built.
-*   `functional_enrichment_report.html`: a self-contained HTML report summarizing all GO, KEGG, Reactome and WikiPathways enrichment for every comparison.
+*   `functional_enrichment_report.html`: a self-contained HTML report summarizing all GO, KEGG, Reactome and WikiPathways enrichment for every comparison. `functional_enrichment_report_minimal.html` is a lighter tables-only version for runs with many comparisons.
 *   Per-comparison enrichment folders:
-    *   `DGE_analysis_comp1_funct_enrich_clusterProfiler/`: clusterProfiler results, with `go_figs/`, `kegg_paths_snapshots/` and `reactome_paths_snapshots/`.
+    *   `DGE_analysis_comp1_funct_enrich_clusterProfiler/`: clusterProfiler results, with `go_figs/`, `kegg_paths_snapshots/` (KEGG pathway maps coloured by the fold change of the genes) and `reactome_paths_snapshots/`. `universe.txt` records the background used (`detected` or `all` genes, and how many). Over-representation runs on each DEG list; GSEA runs only on the full ranked gene list, never on a DEG list, with `-cPf yes`.
     *   `DGE_analysis_comp1_funct_enrichment/`: autoGO/enrichR results, with `enrichment_tables/`.
     *   `DGE_analysis_comp1_funct_enrichment_panther/`: PANTHER results.
     *   Which databases are queried by the autoGO/enrichR route is **exactly** the list in `-Df` / `-databases_function`; nothing is auto-added.
@@ -136,7 +153,7 @@ Review this folder first.
     *   In Step 9 these folders are archived into **`funct_enrichment_analyses.tar.gz`** and removed, so unpack that archive if you need the detailed per-comparison output.
 *   `*.automatically_extracted_GO_terms.txt` / `*.automatically_extracted_KEGG_terms.txt`: term mappings pulled from a custom annotation, for non-model organisms.
 *   `network_analyses/`: (with `-Na yes`) note that this sits **inside `DGE/`**.
-    *   `WGCNA_*`: modules, module/trait correlations, hub genes and connectivity, and comparative GOBP module enrichment (`WGCNA_module_enrichment_GOBP_*`). Runs on all expressed genes, or on DEGs only with `-Wm degs`.
+    *   `WGCNA_*`: modules, module/trait correlations, hub genes and connectivity, and comparative GOBP module enrichment (`WGCNA_module_enrichment_GOBP_*`). Runs on all expressed genes, or on DEGs only with `-Wm degs`, keeping in either case only the most variable genes (`-Wg`/`wgcna_max_genes`, 5000 by default, 0 for all), which are also the background of the module enrichment. `WGCNA_hub_genes_connectivity_*.txt` has `kTotal`, `kWithin`, `kOut`, `kDiff` and `kME` (correlation with the module eigengene) for every gene; `WGCNA_top10_hub_genes_*.txt` has the 10 genes with the highest `kWithin` per module. The grey module (genes not assigned to any module) has no hubs and is left out of that table.
     *   `GSEA/<metric>/`: GSEA tables and dotplots per database (`GSEA_GO_BP`, `GSEA_GO_MF`, `GSEA_GO_CC`, `GSEA_KEGG`, `GSEA_Reactome`, `GSEA_MSigDB_CP`, `GSEA_MSigDB_Reactome`), under one subfolder per ranking metric (`log2FC` and studentized `FDR`).
     *   `STRINGdb_*`: PPI mapping, interaction tables, PPI enrichment tests and protein clusters, run separately for all, up- and down-regulated genes.
     *   `BONOBO/results_*/`: de-novo network inference, when netzoopy/BONOBO is available.
