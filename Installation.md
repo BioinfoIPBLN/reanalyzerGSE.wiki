@@ -1,13 +1,13 @@
 # Installation & Setup
 
-`reanalyzerGSE` is distributed as an Apptainer/Singularity container (~6 GB), which is the recommended and supported way to install it.
+`reanalyzerGSE` is distributed as an Apptainer/Singularity container (~2 GB), which is the recommended and supported way to install it.
 
 ## 1. Apptainer / Singularity (Recommended)
 This is the cleanest and easiest way to run the pipeline, as it encapsulates all dependencies.
 
 **Option A: Download the pre-built image**
 ```bash
-wget -q https://bit.ly/reanalyzer_apptainer -O reanalyzerGSE.sif
+wget -q https://bit.ly/reanalyzerGSE_sif -O reanalyzerGSE.sif
 ```
 
 **Option B: Build it locally from the definition file**
@@ -16,7 +16,7 @@ git clone https://github.com/BioinfoIPBLN/reanalyzerGSE
 # Note: You may need to set or clean APPTAINER_TMPDIR or APPTAINER_CACHEDIR depending on your system's space
 apptainer build reanalyzerGSE.sif reanalyzerGSE/external_software/installation/reanalyzerGSE.def | tee -a reanalyzerGSE.sif.build.log
 ```
-This packs the latest commit of the main branch. To pack a release, which is what a publication should cite, pass its tag (or a full commit hash): `apptainer build --build-arg REANALYZERGSE_REF=v4.2.0 reanalyzerGSE.sif ...`. The commit used is written into the image and recorded by every run in `provenance/`.
+This packs the latest commit of the main branch. To pack a release, which is what a publication should cite, pass its tag (or a full commit hash): `apptainer build --build-arg REANALYZERGSE_REF=v4.2.5 reanalyzerGSE.sif ...`. The commit used is written into the image and recorded by every run in `provenance/`.
 
 ## 2. Manual Installation (Not Recommended)
 If you cannot use containers, you can install the required software natively. There is no installer script for this route — the authoritative list of tools and versions is the container definition file, `external_software/installation/reanalyzerGSE.def`, so work through its package lists and install them yourself.

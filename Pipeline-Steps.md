@@ -6,7 +6,7 @@
 *   **1**: Downloads metadata and SRA identifiers from GEO/NCBI. Determines experimental design automatically.
 *   **1a**: Downloads the actual raw reads (`.fastq.gz` files) from SRA/ENA in parallel.
 *   **1a_bis**: Optional step to filter out host/contaminant reads (if `-Ar` is provided) by mapping against a specified genome and retaining unmapped reads.
-*   **1b**: If providing local data, this step sets up the local raw reads directory and handles initial configurations.
+*   **1b**: If providing local data, this step sets up the local raw reads directory and handles initial configurations. For paired-end reads, it checks that the `_1` and `_2` files list the same reads in the same order and re-pairs them with BBTools `repair.sh` if not (`-Rpair`, `auto` by default).
 *   **1c**: Handles direct downloads if manual database accessions (like `PRJNA...`) are provided instead of a GEO ID.
 *   **1d**: Interactively configures batch effect vectors if `-b yes` is used.
 *   **Fastp (within Step 1)**: Performs quality control filtering and/or adapter trimming on the raw reads (if enabled via `-fp`, `-fpa`, `-fpt`).
@@ -14,11 +14,11 @@
 ## Step 2: Decontamination (Optional)
 If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   **Kraken2**: Runs in daemon mode for rapid taxonomic classification. Reads are filtered to retain only those mapping to the target organism's taxonomy ID.
-*   **SortMeRNA**: Aligns reads against an rRNA database to filter out ribosomal RNA.
+*   **SortMeRNA** (v8.0.0): Aligns reads against an rRNA database to filter out ribosomal RNA. Paired-end mates are kept or removed together (`--paired_in`), so the `_1` and `_2` files stay in sync.
 
 ## Step 3: Alignment & Quantification
-*   **3a**: Prepares the configuration `.ini` files required for `miARma-seq`. Validates the provided annotation and configures parameters.
-*   **3b**: Executes `miARma-seq`, which internally runs FastQC, the chosen aligner (STAR, HISAT2, Kallisto), and the quantifier (featureCounts).
+*   **3a**: Prepares the configuration `.ini` files required for `miARma-seq`. Validates the provided annotation and configures parameters. For paired-end reads, it checks the mate order of the final reads again (`-Rpair`), since fastp, host removal, Kraken2 or SortMeRNA may have changed them.
+*   **3b**: Executes `miARma-seq`, which internally runs FastQC, the chosen aligner (STAR, HISAT2, Kallisto), and the quantifier (featureCounts, with `-featureCounts_extra_args`, by default `-M -C -B -Q 10`).
 
 ## Step 4: R Processing & Differential Expression
 *   **4**: Executes the core R script (`R_process_reanalyzer_GSE.R`).
@@ -35,7 +35,7 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 ## Step 6: Functional Enrichment & Network Analyses (Optional)
 *   Runs `clusterProfiler` (including WikiPathways over-representation and GSEA), `autoGO`, and `Panther` to find enriched GO terms, KEGG pathways, and Reactome pathways. The autoGO/enrichR route queries exactly the databases listed in `-Df` / `-databases_function` — nothing is added automatically.
 *   Automatically renders `functional_enrichment_report.html` into the `DGE/` folder, a self-contained HTML summary of the functional enrichment across all comparisons.
-*   Skipped for an index when that analysis found 0 significant DEGs (FDR < 0.05) across all comparisons.
+*   When an analysis has 0 significant DEGs (FDR < 0.05) across all comparisons, the over-representation analyses (clusterProfiler ORA, autoGO, PANTHER) are skipped; GSEA on all the tested genes and the network analyses still run. The clusterProfiler GSEA then runs only with `-cPf yes`.
 *   If `-llm_endpoint` is provided, generates the opt-in AI insights selected with `-ai_insights` (study design, expression landscape from the log2(TPM+0.1) table, per-comparison DEG summaries and enrichment narratives) as `*.ai_insight.md` files in the `DGE/` folder, later injected as boxes into the final report.
 *   If `-Na yes` is provided, executes the integrated functional network analyses pipeline (`R_functional_network_analyses.R`):
     *   **WGCNA**: Runs canonical Weighted Gene Co-expression Network Analysis on the most variable expressed genes (5000 by default, `-Wg`; or on DEGs only if `-Wm degs` is selected), identifies modules and hub genes, and performs comparative GOBP module enrichment.

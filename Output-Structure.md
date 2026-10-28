@@ -10,7 +10,7 @@ Assuming you ran the pipeline with `-n MY_PROJECT -o OUTPUT_FOLDER`, everything 
 OUTPUT_FOLDER/MY_PROJECT/final_results_reanalysis0_<OUTPUT_FOLDER_NAME>/final_report.html
 ```
 
-**This single file is the entry point to the whole run.** It is a Sphinx-built HTML report with foldable sections, and it links out to everything a user normally needs: the sample and condition summary, the sample outlier check, the detected layout and strandedness, the count matrices, the list of comparisons with the test, gene filter and samples used for each, the DEG tables, the leave-out runs, the volcano plots and Venn diagrams, the functional enrichment report, the QC PDFs and Qualimap/MultiQC reports, the preliminary rRNA QC, the pipeline timing and Gantt chart, the provenance of the run, the IGV instructions and the `exploreLocalDE` object.
+**This single file is the entry point to the whole run.** It is a Sphinx-built HTML report with foldable sections, and it links out to everything a user normally needs. Its sections follow the analysis: the sample and condition summary, the comparisons and covariables, the detected layout and strandedness, the preliminary rRNA QC, the alignment summary, the QC PDFs and Qualimap/MultiQC reports, the sample outlier check, the count matrices, the housekeeping genes, the list of comparisons with the test, gene filter and samples used for each, the DEG tables, the volcano plots and Venn diagrams, the leave-out runs, the functional enrichment report with the bibliographic and ENCODE context, the `exploreLocalDE` object, the IGV instructions, the pipeline timing and Gantt chart, and the provenance of the run.
 
 The report sits in the results folder, next to the `sphinx_report/` folder it links to (Step 9 moves both there from the project folder; during the run they are at the top level). The links are relative, so keep `final_report.html` and `sphinx_report/` together: to move or share the report, move or archive the whole results folder.
 
@@ -18,9 +18,9 @@ Some of the report sections:
 | Section | Output |
 | --- | --- |
 | Sample outlier check | Per-sample robust z-score of the within-condition correlation, and the genes 2x/4x above or below the other replicates (see `sample_outliers/` below) |
-| Differentially Expressed Genes | Comparisons, the test/filter/samples of each (`DGE/de_methods.txt`), the DEG tables and, with `-los`, the leave-out runs |
+| Differentially Expressed Genes | Comparisons, the test/filter/samples of each (`DGE/de_methods.txt`), and per comparison the number of DEGs at FDR < 0.05, a preview of the annotated DEG table with TPM values, and the up/down counts at nominal p < 0.05 |
 | Pipeline timing | Wall-clock duration per step plus the total, and the Gantt chart of the same timeline |
-| Provenance | Version, commit and container, the options of every invocation (downloadable YAML), tool and package versions, reference checksums |
+| Provenance | Version, commit and container, the input YAML config, the options of every invocation (downloadable YAML), tool and package versions, reference checksums |
 | Genome browser visualization (IGV) | Links to IGV plus a pre-configured `igvShinyApp.R` in the results folder |
 | Interactive exploration | Download link for `deResults.qs2`, to load into the `exploreLocalDE` Shiny app |
 | Preliminary rRNA QC | Bowtie2-based rRNA contamination estimate per sample |
@@ -67,6 +67,7 @@ Optional AI insight boxes and a bibliographic context section are injected into 
 *   **`fastp_out/`**: (with `-fp`, `-fpa`, `-fpt`) fastp `.html` / `.json` QC reports and logs for trimming and filtering.
 *   **`raw_reads_k2/`**: (with `-Dk`) Kraken2 classification logs and reports, together with the extracted fastqs keeping only the reads assigned to the target taxonomy.
 *   **`raw_reads_sortmerna/`**: (with `-Ds`) SortMeRNA output, with the rRNA-depleted reads under `out_noRNA/`.
+*   **`repair_pairs/`**: (paired-end, with `-Rpair auto` or `yes`) `repair_summary.txt` with the singletons removed per stage and sample, a `repair.sh` log per re-paired sample, and `checked_reads.txt`, the fingerprint of the reads last checked, so unchanged reads are not checked twice.
 *   **`preliminar_rrna_qc/`**: rRNA contamination screen — R1 reads mapped against rRNA references with Bowtie2.
     *   `rRNA_mapping_summary_R1.tsv`: per-sample rRNA mapping rates.
     *   `rRNA_mapping_barplot.html`: interactive barplot of the same, linked from the report.
