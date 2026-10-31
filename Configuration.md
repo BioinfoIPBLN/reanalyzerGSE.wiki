@@ -80,6 +80,7 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 ### Reporting & Output Control
 *   **`tidy_tmp_files` (`-Ti`)**: Prepare the run for storage: delete raw fastqs, convert `.bam` to `.cram`, drop `indexes/` and compress logs.
 *   **`tidy_report_files` (`-Tr`)**: Shrink the built report tree once Sphinx is done (`yes`, default, or `no`). Sphinx copies whole result folders into `sphinx_report/html`, duplicating most of the analysis; this drops the copies no page links to and hard-links the rest back to their originals, so nothing is lost and every link keeps working.
+*   **`exploreDE` (`-eDe`)**: Write an exploreDE file (`yes` or `no`, default) to explore the results interactively in the [exploreDE](https://github.com/fgcz/exploreDE) Shiny app, which the image includes. It is an `.h5ad` with the counts, the DE tables and the clusterProfiler GO over-representation and GSEA results, saved in `exploreDE/` of the results and linked from the report, which also says how to open it. It replaces the `exploreLocalDE` object of earlier versions; their YAML key `exploreDE_se` is still read.
 *   **`convert_tables_excel` (`-Txls`)**: Also write every result table as `.xlsx` (`yes` or `no`, default). Runs before the report is built so its download links point at the spreadsheets.
 
 Both the report entry point (`final_report.html`) and the folders these options affect are described in [Understanding the Output Directory Structure](Output-Structure).

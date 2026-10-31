@@ -34,6 +34,7 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 
 ## Step 6: Functional Enrichment & Network Analyses (Optional)
 *   Runs `clusterProfiler` (including WikiPathways over-representation and GSEA), `autoGO`, and `Panther` to find enriched GO terms, KEGG pathways, and Reactome pathways. The autoGO/enrichR route queries exactly the databases listed in `-Df` / `-databases_function` — nothing is added automatically.
+*   Saves the clusterProfiler GO over-representation and GSEA objects of each comparison in `DGE/clusterProfiler_objects/`.
 *   Automatically renders `functional_enrichment_report.html` into the `DGE/` folder, a self-contained HTML summary of the functional enrichment across all comparisons.
 *   When an analysis has 0 significant DEGs (FDR < 0.05) across all comparisons, the over-representation analyses (clusterProfiler ORA, autoGO, PANTHER) are skipped; GSEA on all the tested genes and the network analyses still run. The clusterProfiler GSEA then runs only with `-cPf yes`.
 *   If `-llm_endpoint` is provided, generates the opt-in AI insights selected with `-ai_insights` (study design, expression landscape from the log2(TPM+0.1) table, per-comparison DEG summaries and enrichment narratives) as `*.ai_insight.md` files in the `DGE/` folder, later injected as boxes into the final report.
@@ -54,6 +55,7 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 ## Step 8: Final Reporting
 *   Renders a preliminary Gantt chart of Steps 1-7 so it is available to the report build.
 *   If `-llm_endpoint` is provided, adds the AI annotations that depend on finished QC output: `qualimap_ai.py` annotates the Qualimap reports, and `qc_pdf_ai.py` annotates the QC PDF (using the per-section PDFs in `QC_and_others/sections_norm*/` and the numbers in `QC_and_others/tables/`), producing `*_QC_commented.pdf` and `QC_AI_commentary_slides.pdf`.
+*   With `-eDe yes`, writes the exploreDE file `exploreDE/<name>.h5ad` (`scripts/R_exploreDE_h5ad.R`) from the count tables, the DE tables, the annotation and the clusterProfiler objects of Step 6. If it fails, the error is printed and the run goes on.
 *   (Optional) Converts output `.txt`/`.tsv` tables to `.xlsx` if `-Txls yes` is used. This happens *before* the report is built, so the download links in the report point at the spreadsheets.
 *   Records the tool and package versions and the reference checksums in `provenance/` (the options of each invocation are recorded there when the run starts).
 *   Runs `scripts/sphinx_report.sh`, which compiles all the results into a navigable HTML report under `sphinx_report/` and writes **`final_report.html`** next to it, a copy of `sphinx_report/html/index.html` with its links repointed. Step 9 moves both into the results folder, `final_results_reanalysis0_<OUTPUT_FOLDER_NAME>/`; keep them together, since the links are relative.
