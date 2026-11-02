@@ -16,7 +16,7 @@ git clone https://github.com/BioinfoIPBLN/reanalyzerGSE
 # Note: You may need to set or clean APPTAINER_TMPDIR or APPTAINER_CACHEDIR depending on your system's space
 apptainer build reanalyzerGSE.sif reanalyzerGSE/external_software/installation/reanalyzerGSE.def | tee -a reanalyzerGSE.sif.build.log
 ```
-This packs the latest commit of the main branch. To pack a release, which is what a publication should cite, pass its tag (or a full commit hash): `apptainer build --build-arg REANALYZERGSE_REF=v4.2.7 reanalyzerGSE.sif ...`. The commit used is written into the image and recorded by every run in `provenance/`. The image also includes the [exploreDE](https://github.com/fgcz/exploreDE) app that opens the files written with `-eDe yes`, pinned to the commit in `EXPLOREDE_REF` (another `--build-arg`).
+This packs the latest commit of the main branch. To pack a release, which is what a publication should cite, pass its tag (or a full commit hash): `apptainer build --build-arg REANALYZERGSE_REF=v4.2.8 reanalyzerGSE.sif ...`. The commit used is written into the image and recorded by every run in `provenance/`. The image also includes the [exploreDE](https://github.com/fgcz/exploreDE) app that opens the files written with `-eDe yes`, pinned to the commit in `EXPLOREDE_REF` (another `--build-arg`).
 
 ## 2. Manual Installation (Not Recommended)
 If you cannot use containers, you can install the required software natively. There is no installer script for this route — the authoritative list of tools and versions is the container definition file, `external_software/installation/reanalyzerGSE.def`, so work through its package lists and install them yourself.
