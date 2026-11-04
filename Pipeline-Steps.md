@@ -14,7 +14,7 @@
 ## Step 2: Decontamination (Optional)
 If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   **Kraken2**: Runs in daemon mode for rapid taxonomic classification. Reads are filtered to retain only those mapping to the target organism's taxonomy ID.
-*   **SortMeRNA** (v8.0.0): Aligns reads against an rRNA database to filter out ribosomal RNA. Paired-end mates are kept or removed together (`--paired_in`), so the `_1` and `_2` files stay in sync.
+*   **SortMeRNA** (v8.0.1): Aligns reads against an rRNA database to filter out ribosomal RNA. Paired-end mates are kept or removed together (`--paired_in`), so the `_1` and `_2` files stay in sync.
 
 ## Step 3: Alignment & Quantification
 *   **3a**: Prepares the configuration `.ini` files required for `miARma-seq`. Validates the provided annotation and configures parameters. For paired-end reads, it checks the mate order of the final reads again (`-Rpair`), since fastp, host removal, Kraken2 or SortMeRNA may have changed them.
