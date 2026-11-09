@@ -15,7 +15,8 @@ You can find a template configuration file in `scripts/config_template.yaml`.
 The parameters are divided into several main categories:
 
 ### Input / Output
-*   **`input` (`-i`)**: The GEO ID (e.g., GSEXXXXXX), ENA/SRA accession, or an absolute path to a local folder containing `.fastq.gz` files.
+*   **`input` (`-i`)**: The GEO ID (e.g., GSEXXXXXX), ENA/SRA accessions (BioProject `PRJNA…`/`PRJEB…`, study `SRP…`, sample `SAMN…`, experiment `SRX…` or run `SRR…`, comma-separated), or an absolute path to a local folder containing `.fastq.gz` files. For accessions the runs, samples, layout, organism and study title are read from the ENA portal, non-RNA runs are left out, the runs of a sample are merged, and the samples are named after their titles (`reads_study_info/ena_samples.tsv`); the design is given with `design_custom_local` as for local reads.
+*   **`dry_run` (`-dry`)**: `yes` validates the configuration and exits without touching the output folder: input (for accessions, the samples ENA would return, in the order the design has to follow), design, reference files and the featureCounts fields in the annotation, databases, tools in `PATH`, R packages, and a summary of the planned run.
 *   **`name` (`-n`)**: The name of the project folder to create. If using a GEO ID, this is automatically set.
 *   **`output_folder` (`-o`)**: The destination directory where the project folder will be created.
 *   **`genes` (`-g`)**: A comma-separated list (no spaces) of specific genes to highlight in output plots (default: `none`).
@@ -42,12 +43,13 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 *   **`encode_args` (`-enca`)**: args passed to `encode_regulatory.py` (default `--genes-per-sense 25 --biosample K562`): `--biosample TERM[,TERM]` (choose one close to your tissue; run with `--list-biosamples` to see them), `--re2g-accession ENCSR...`, `--re2g-file ENCFF...`, `--genes-per-sense N` (top N DEGs per direction, ranked by FDR), `--fdr F`, `--max-elements-per-gene N`, `--max-regions N` (hard cap on the per-region HTTP requests, default 1500), `--extra-assays "…"` (default `DNase-seq,ATAC-seq,Histone ChIP-seq`; empty string for TF ChIP-seq only), `--pause S`, `--list-biosamples`.
 
 ### Metadata & Experimental Design
-*   **`organism` (`-O`)**: The scientific name of the organism (e.g., `Homo_sapiens`). If not provided for local data, an interactive prompt will ask for it.
-*   **`design_custom_local` (`-D`)**: Manually specify the experimental design for local data (comma-separated list matching the sample order).
+*   **`organism` (`-O`)**: The scientific name of the organism (e.g., `Homo_sapiens`). If not provided for local data, an interactive prompt will ask for it. Built-in functional annotation (clusterProfiler ORA and GSEA, ReactomePA, PANTHER, REVIGO, gene annotation, the exploreDE file) exists for 18 organisms: human, mouse, rat, zebrafish, fruit fly, *C. elegans*, budding yeast, *Arabidopsis*, chicken, pig, cow, dog, rhesus macaque, chimpanzee, *Xenopus laevis*, *E. coli* K-12, *Anopheles gambiae* and *Plasmodium falciparum*. Common names and subspecies are recognised. Each needs its Bioconductor `org.*.db` package in the image (all 18 are packed by default; the `ORGDBS` build argument changes the set) or in a bound R library. Enrichr (autoGO) runs for the mammals and chicken on the main site and for zebrafish, fly, worm and yeast on their modEnrichr sites; Reactome, WikiPathways, MSigDB and the GO-level tables only cover the species those resources know, and the report lists what was skipped. Any other organism falls back to the annotation-file enrichment of `non_reference_funct_enrichm`.
+*   **`design_custom_local` (`-D`)**: Manually specify the experimental design for local data and ENA/SRA accessions (comma-separated list matching the sample order, `/` between several designs; `auto` derives it from the sample names or titles, `llm` asks the configured LLM).
+*   **`design_formula` (`-Dfm`)** / **`design_contrasts` (`-Dcon`)**: a custom model on top of the pairwise comparisons. The formula uses the designs `D1`, `D2`, … (in the order given) and the covariables `Cov1`, …, e.g. `~ 0 + D1:D2`; the contrasts are `name=expression` pairs in limma `makeContrasts` syntax on the coefficient names printed by the log, separated by `;`, e.g. `interaction=(D1KO.D2MCAO-D1KO.D2ctrl)-(D1WT.D2MCAO-D1WT.D2ctrl)`. Each contrast is one more `DGE_analysis_compN` table (edgeR, DESeq2 or limma), recorded in `DGE/custom_model.txt`.
 *   **`covariables` (`-C`)** / **`covariables_format` (`-Cf`)**: covariables of the differential expression model, one comma-separated list per covariable (one value per sample, in the order of `samples_info.txt`), several separated by `;`, e.g. `"1,1,2,2;F,M,F,M"` with `-Cf "num;fact"`. A covariable that is constant or confounded with the condition in a design is left out of that design, with a note in the log. Without `-C`, a batch vector given with `-b yes` is used as a factor covariable unless it is confounded with the condition.
 
 ### Processing & Performance
-*   **`aligner` (`-A`)**: The alignment software to use (`star`, `hisat2`, or `kallisto`). Default is `star`.
+*   **`aligner` (`-A`)**: The alignment software to use (`star`, `hisat2`, or `kallisto`). Default is `star`. `small_rna: yes` forces `bowtie1`.
 
 #### BAM Filtering, featureCounts & Aligner Arguments
 *   **`bam_mapq_threshold` (`-mQ`)**: min MAPQ for `samtools view -q` when building the BAM (0 = no filter, default). **Note:** the featureCounts MAPQ cutoff is separate — it is the `-Q` inside `featureCounts_extra_args`.
@@ -66,9 +68,17 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 *   **`memory_max` (`-M`)**: Max RAM memory to be used in bytes (default is ~240GB).
 *   **`number_parallel` (`-P`)**: Number of files/samples to process in parallel.
 
+### Small RNA-seq (miRNA) mode
+*   **`small_rna` (`-sR`)**: `yes` runs the small RNA recipe of miARma-seq: fastp adapter trimming and length selection, bowtie1 (`-k 1 --best`), featureCounts on the `miRNA` features of the miRBase GFF3 given in `annotation` (`https://www.mirbase.org/download/<species>.gff3`; `-Of miRNA -Os Name` unless set), then the usual differential expression and report. Strand `yes` unless given. Decontamination, rRNA QC, host removal, splicing and Qualimap are skipped.
+*   **`small_rna_adapter` (`-sRa`)**: `auto` (default: fastp detects it and trims the known kit adapters of `assets/small_rna_adapters.fa`), `none` or the adapter sequence (`TGGAATTCTCGGGTGCCAAGG` Illumina TruSeq/NEXTflex/Lexogen, `AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC` NEBNext, `AACTGTAGGCACCATCAAT` QIAseq; the run stops when most reads stay longer than the maximum length, i.e. the adapter was not found; NEXTflex 4N ends need `fastp_extra_args: "--trim_front1 4 --trim_tail1 4"`).
+*   **`small_rna_length` (`-sRl`)**: minimum,maximum read length kept (`15,35` by default). **`bowtie1_extra_args` (`-Ab`)**: extra bowtie1 arguments.
+*   **`mirna_target_tables` (`-sRt`)**: the functional enrichment of a small RNA run tests the multiMiR targets of the DE miRNAs (human, mouse and rat) against the targets of every tested miRNA: `validated` (default), `predicted` or `all`. The DE miRNAs behind each term are listed in the tables (`mirna_targets_<set>.tsv` holds the pairs).
+*   **`mirna_novel` (`-sRn`)** with **`mirna_mature_fa` (`-sRm`)** and **`mirna_hairpin_fa` (`-sRh`)**: `yes` predicts novel miRNAs with miRDeep2 from the pooled reads (miRBase `mature.fa`/`hairpin.fa` needed); the results go to `miARma_out0/miRDeep2_results` and are not added to the count matrix.
+
 ### Pipeline Control (Alternative Modes)
 *   **`debug_step` (`-Dm`)**: Allows you to resume the pipeline from a specific step (e.g., `step1`, `step4`) or run it fully (`all`, default).
 *   **`functional_enrichment_analyses` (`-fe`)**: Whether to perform GO/KEGG/Reactome enrichment (`yes` or `no`).
+*   **`clusterProfiler_gsea` (`-cPg`)**: the clusterProfiler GSEA of GO, KEGG and Reactome on every gene tested, ranked by log2FC (`yes`, default, or `no`). It runs whatever the number of DEGs; `clusterProfiler_full` (`-cPf`) keeps the slower WikiPathways, KEGG module and disease analyses, the DOSE permutation GSEA and the extra GSEA plots.
 *   **`network_analyses` (`-Na`)**: Whether to perform Weighted Gene Co-expression Network Analysis (WGCNA), pathway GSEA (GO, KEGG, Reactome, MSigDB C2:CP), STRINGdb mapping, and BONOBO network inference (`yes` or `no`).
 *   **`wgcna_mode` (`-Wm`)**: WGCNA mode: `all` (canonical, runs on the most variable expressed genes, see `wgcna_max_genes`, default) or `degs` (runs on DEGs only, per comparison).
 *   **`wgcna_max_genes` (`-Wg`)**: WGCNA keeps only this many most variable genes (5000 by default, `0` for all); they are also the background of the module enrichment.
@@ -78,6 +88,7 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 *   **`bed_mode` (`-B`)**: Also write the DEG lists as `.bed` files for genome browsers.
 
 ### Reporting & Output Control
+*   **`report_images` (`-rA`)**: plot previews of the functional enrichment report as PNG files in `DGE/functional_enrichment_report_files/` next to the HTML (`folder`, default; keep the folder with the report) or embedded in one self-contained HTML (`embedded`, up to 100 MB with many comparisons).
 *   **`tidy_tmp_files` (`-Ti`)**: Prepare the run for storage: delete raw fastqs, convert `.bam` to `.cram`, drop `indexes/` and compress logs.
 *   **`tidy_report_files` (`-Tr`)**: Shrink the built report tree once Sphinx is done (`yes`, default, or `no`). Sphinx copies whole result folders into `sphinx_report/html`, duplicating most of the analysis; this drops the copies no page links to and hard-links the rest back to their originals, so nothing is lost and every link keeps working.
 *   **`exploreDE` (`-eDe`)**: Write an exploreDE file (`yes` or `no`, default) to explore the results interactively in the [exploreDE](https://github.com/fgcz/exploreDE) Shiny app, which the image includes. It is an `.h5ad` with the counts, the DE tables and the clusterProfiler GO over-representation and GSEA results, saved in `exploreDE/` of the results and linked from the report, which also says how to open it. It replaces the `exploreLocalDE` object of earlier versions; their YAML key `exploreDE_se` is still read.

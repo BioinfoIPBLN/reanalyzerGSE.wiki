@@ -7,9 +7,10 @@
 *   **1a**: Downloads the actual raw reads (`.fastq.gz` files) from SRA/ENA in parallel.
 *   **1a_bis**: Optional step to filter out host/contaminant reads (if `-Ar` is provided) by mapping against a specified genome and retaining unmapped reads.
 *   **1b**: If providing local data, this step sets up the local raw reads directory and handles initial configurations. For paired-end reads, it checks that the `_1` and `_2` files list the same reads in the same order and re-pairs them with BBTools `repair.sh` if not (`-Rpair`, `auto` by default).
-*   **1c**: Handles direct downloads if manual database accessions (like `PRJNA...`) are provided instead of a GEO ID.
+*   **1c**: ENA/SRA accessions (`PRJNA…`, `SRP…`, `SAMN…`, `SRX…`, `SRR…`) instead of a GEO ID: `scripts/ena_metadata.py` reads the runs, samples, layout, organism and study title from the ENA portal and writes `reads_study_info/ena_run_metadata.tsv`, `ena_samples.tsv`, `samples_info.txt` and the design files (design from `-D`, `auto` or `llm`, as for local reads); non-RNA runs of a BioProject are left out; the runs are downloaded with fastq-dl, the runs of one sample are merged into one FASTQ per mate, and missing runs are retried once.
 *   **1d**: Interactively configures batch effect vectors if `-b yes` is used.
-*   **Fastp (within Step 1)**: Performs quality control filtering and/or adapter trimming on the raw reads (if enabled via `-fp`, `-fpa`, `-fpt`).
+*   **Fastp (within Step 1)**: Performs quality control filtering and/or adapter trimming on the raw reads (if enabled via `-fp`, `-fpa`, `-fpt`). In small RNA mode (`-sR yes`) fastp always runs: adapter trimming (detected plus the known kit adapters, or `small_rna_adapter`; the run stops if most reads stay above the maximum length) and length selection (`small_rna_length`, 15-35 nt by default).
+*   **Dry run**: with `-dry yes` the pipeline stops here before any of the above, after validating the input, design, references, databases, tools and R packages, without creating the output folder.
 
 ## Step 2: Decontamination (Optional)
 If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
@@ -18,6 +19,7 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 
 ## Step 3: Alignment & Quantification
 *   **3a**: Prepares the configuration `.ini` files required for `miARma-seq`. Validates the provided annotation and configures parameters. For paired-end reads, it checks the mate order of the final reads again (`-Rpair`), since fastp, host removal, Kraken2 or SortMeRNA may have changed them.
+*   **3a/3b in small RNA mode**: no miARma-seq `.ini`; the pipeline builds (or reuses, `-ri`) a bowtie1 index, runs FastQC, aligns the trimmed reads with bowtie1 (`-n 1 -l 20 -e 70 --best -k 1 --nomaqround`, plus `bowtie1_extra_args`) into `miARma_out0/bowtie1_results/`, counts the `miRNA` features of the miRBase GFF3 with featureCounts (`-t miRNA -g Name -O -M -Q 0` by default) into `bowtie1_readcount_results/`, builds the coverage tracks and MultiQC, and with `mirna_novel: yes` runs miRDeep2 (mapper.pl on the pooled reads, miRDeep2.pl with the miRBase mature/hairpin sequences of the species and of the other species) into `miRDeep2_results/`.
 *   **3b**: Executes `miARma-seq`, which internally runs FastQC, the chosen aligner (STAR, HISAT2, Kallisto), and the quantifier (featureCounts, with `-featureCounts_extra_args`, by default `-M -C -B -Q 10`).
 
 ## Step 4: R Processing & Differential Expression
@@ -25,6 +27,7 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
     *   Generates count matrices (Raw, TPM, RPKM, CPM).
     *   Filters genes (`filterByExpr` by default) and performs Differential Gene Expression (DGE) analysis with `edgeR` (quasi-likelihood), `DESeq2`, `limma` (voom) or a Wilcoxon rank-sum test, recording the test of each comparison in `DGE/de_methods.txt`.
     *   With `-los`, repeats the DE without each combination of the given samples (`DGE/leave_out/`).
+    *   With `design_formula`/`design_contrasts`, fits the custom model (designs `D1`, `D2`, … and covariables `Cov1`, …) and tests each named contrast with the same engine, filter and thresholds, appending the results as further `DGE_analysis_compN` tables (`DGE/custom_model.txt` records the model and the coefficient names).
     *   Generates the PDF containing QC plots (PCA, dispersion, etc.).
     *   Creates Volcano plots and Venn diagrams.
 *   **4b**: (Optional) Performs splicing analyses. Supports `saseR` (using BAMs) or `IsoformSwitchAnalyzeR` (requires `kallisto` quantifications).
@@ -33,9 +36,9 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   If enabled (`-Tc yes`), performs soft-clustering using tools like `Mfuzz` and generates specific time-course contrasts.
 
 ## Step 6: Functional Enrichment & Network Analyses (Optional)
-*   Runs `clusterProfiler` (including WikiPathways over-representation and GSEA), `autoGO`, and `Panther` to find enriched GO terms, KEGG pathways, and Reactome pathways. The autoGO/enrichR route queries exactly the databases listed in `-Df` / `-databases_function` — nothing is added automatically.
+*   Runs `clusterProfiler` (ORA of GO, KEGG and Reactome on the DEGs, and GSEA of GO, KEGG and Reactome on every gene tested, ranked by log2FC, unless `clusterProfiler_gsea: no`; WikiPathways, KEGG modules and the disease databases with `clusterProfiler_full: yes`), `autoGO`, and `Panther` to find enriched GO terms, KEGG pathways, and Reactome pathways. In small RNA mode `scripts/R_mirna_targets_enrichment.R` runs instead: the multiMiR targets (`mirna_target_tables`) of the DE miRNAs are tested for GO, KEGG and Reactome over-representation against the targets of every tested miRNA, and the DE miRNAs behind each term are listed. The autoGO/enrichR route queries exactly the databases listed in `-Df` / `-databases_function` — nothing is added automatically.
 *   Saves the clusterProfiler GO over-representation and GSEA objects of each comparison in `DGE/clusterProfiler_objects/`.
-*   Automatically renders `functional_enrichment_report.html` into the `DGE/` folder, a self-contained HTML summary of the functional enrichment across all comparisons.
+*   Automatically renders `functional_enrichment_report.html` into the `DGE/` folder, an HTML summary of the functional enrichment across all comparisons, with its plot previews and libraries in `functional_enrichment_report_files/` next to it (`report_images: embedded` writes one self-contained file instead), plus the tables-only `functional_enrichment_report_minimal.html`.
 *   When an analysis has 0 significant DEGs (FDR < 0.05) across all comparisons, the over-representation analyses (clusterProfiler ORA, autoGO, PANTHER) are skipped; GSEA on all the tested genes and the network analyses still run. The clusterProfiler GSEA then runs only with `-cPf yes`.
 *   If `-llm_endpoint` is provided, generates the opt-in AI insights selected with `-ai_insights` (study design, expression landscape from the log2(TPM+0.1) table, per-comparison DEG summaries and enrichment narratives) as `*.ai_insight.md` files in the `DGE/` folder, later injected as boxes into the final report.
 *   If `-Na yes` is provided, executes the integrated functional network analyses pipeline (`R_functional_network_analyses.R`):
@@ -45,7 +48,7 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
     *   **BONOBO**: (If netzoopy is installed) Performs de-novo network inference.
 
 ## Step 7: Annotation
-*   Takes the tables of significant DEGs and other outputs and appends full gene names/symbols (e.g., mapping ENSEMBL IDs to Gene Symbols).
+*   Takes the tables of significant DEGs and other outputs and appends full gene names/symbols (e.g., mapping ENSEMBL IDs to Gene Symbols). Skipped in small RNA mode, where the miRNA names are the identifiers.
 *   Optionally converts lists of DEGs into `.bed` files (`-B yes`) for direct upload into genome browsers.
 *   If `-lit yes` is set, queries NCBI Gene and PubMed (E-utilities) for the strongest DEGs in each direction and saves the RefSeq summaries and most recent linked papers into `DGE/literature/`, which becomes a bibliographic context section of the final report.
 *   **Human ortholog detection** (if `-od`/`-ortho_detection` is set to anything other than `no`, with `-faa`/`-proteome_faa`): maps the analysed organism's proteins to their **human orthologs** (DIAMOND `DIAMOND_RBH`/`DIAMOND_BH`, or BLAST+ `RBH`/`BH`). The human reference proteome (UniProt UP000005640, reviewed) is downloaded and cached on first use. Results go into `<results>/orthologs_human/` (`orthologs_human.tsv`, `gene_to_human.tsv`, `gene_to_protein.tsv`, `orthologr_pairs_<METHOD>.tsv`, `status.json`). Skipped, with a note, when the organism is already *Homo sapiens*.
