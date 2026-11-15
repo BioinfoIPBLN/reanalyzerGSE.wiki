@@ -67,6 +67,7 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 *   **`cores` (`-p`)**: Number of CPU cores to use for multithreading.
 *   **`memory_max` (`-M`)**: Max RAM memory to be used in bytes (default is ~240GB).
 *   **`number_parallel` (`-P`)**: Number of files/samples to process in parallel.
+*   **`compression_level` (`-cG`)**: compression level, `1` (fastest) to `9` (smallest), of the gzipped fastq files (GEO/SRA downloads, fastp output, re-paired local input) and of the final BAM files (samtools sort or markdup, Picard). Default `6`, the standard gzip and samtools level. Up to v4.3.0 the default was `9` and the BAMs were always written at `9`, which makes files only a few percent smaller and the compression several times slower.
 
 ### Small RNA-seq (miRNA) mode
 *   **`small_rna` (`-sR`)**: `yes` runs the small RNA recipe of miARma-seq: fastp adapter trimming and length selection, bowtie1 (`-k 1 --best`), featureCounts on the `miRNA` features of the miRBase GFF3 given in `annotation` (`https://www.mirbase.org/download/<species>.gff3`; `-Of miRNA -Os Name` unless set), then the usual differential expression and report. Strand `yes` unless given. Decontamination, rRNA QC, host removal, splicing and Qualimap are skipped.
