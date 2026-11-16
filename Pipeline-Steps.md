@@ -4,7 +4,7 @@
 
 ## Step 1: Download & Preprocessing
 *   **1**: Downloads metadata and SRA identifiers from GEO/NCBI. Determines experimental design automatically.
-*   **1a**: Downloads the actual raw reads (`.fastq.gz` files) from SRA/ENA in parallel.
+*   **1a**: Downloads the actual raw reads (`.fastq.gz` files) from SRA/ENA in parallel. A GEO sample sequenced in several runs gets all its runs downloaded and merged into one file per mate (the runs are listed in `reads_study_info/srr_runs.txt`); if NCBI returns no run for a sample, the run stops instead of shifting the sample names.
 *   **1a_bis**: Optional step to filter out host/contaminant reads (if `-Ar` is provided) by mapping against a specified genome and retaining unmapped reads.
 *   **1b**: If providing local data, this step sets up the local raw reads directory and handles initial configurations. For paired-end reads, it checks that the `_1` and `_2` files list the same reads in the same order and re-pairs them with BBTools `repair.sh` if not (`-Rpair`, `auto` by default).
 *   **1c**: ENA/SRA accessions (`PRJNA…`, `SRP…`, `SAMN…`, `SRX…`, `SRR…`) instead of a GEO ID: `scripts/ena_metadata.py` reads the runs, samples, layout, organism and study title from the ENA portal and writes `reads_study_info/ena_run_metadata.tsv`, `ena_samples.tsv`, `samples_info.txt` and the design files (design from `-D`, `auto` or `llm`, as for local reads); non-RNA runs of a BioProject are left out; the runs are downloaded with fastq-dl, the runs of one sample are merged into one FASTQ per mate, and missing runs are retried once.

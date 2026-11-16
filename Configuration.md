@@ -1,6 +1,6 @@
 # Configuration & Parameters
 
-The `reanalyzerGSE` pipeline can be configured via a YAML file (recommended) or through command-line arguments. Command-line arguments will always override values provided in the YAML configuration.
+The `reanalyzerGSE` pipeline can be configured via a YAML file (recommended) or through command-line arguments. Command-line arguments will always override values provided in the YAML configuration. Every option has a short and a long form (`-p` or `-cores`, as listed by `reanalyzerGSE.sh -h`); since v4.3.1 an option the pipeline does not know stops the run instead of being ignored.
 
 ## Using a YAML Configuration File
 You can provide a configuration file using the `-options` flag:
@@ -67,6 +67,7 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 *   **`cores` (`-p`)**: Number of CPU cores to use for multithreading.
 *   **`memory_max` (`-M`)**: Max RAM memory to be used in bytes (default is ~240GB).
 *   **`number_parallel` (`-P`)**: Number of files/samples to process in parallel.
+*   **`aligner_index_cache` (`-Ac`)**: STAR only. `yes` (default) loads the genome index once into shared memory for all the parallel alignments and removes it at the end; `no` lets every alignment load its own copy, which takes that much more RAM per parallel job but leaves nothing in shared memory if the run is killed. Up to v4.3.0 the option had no effect.
 *   **`compression_level` (`-cG`)**: compression level, `1` (fastest) to `9` (smallest), of the gzipped fastq files (GEO/SRA downloads, fastp output, re-paired local input) and of the final BAM files (samtools sort or markdup, Picard). Default `6`, the standard gzip and samtools level. Up to v4.3.0 the default was `9` and the BAMs were always written at `9`, which makes files only a few percent smaller and the compression several times slower.
 
 ### Small RNA-seq (miRNA) mode
@@ -77,7 +78,7 @@ These options translate your organism's proteins to **HUMAN HGNC symbols** and t
 *   **`mirna_novel` (`-sRn`)** with **`mirna_mature_fa` (`-sRm`)** and **`mirna_hairpin_fa` (`-sRh`)**: `yes` predicts novel miRNAs with miRDeep2 from the pooled reads (miRBase `mature.fa`/`hairpin.fa` needed); the results go to `miARma_out0/miRDeep2_results` and are not added to the count matrix.
 
 ### Pipeline Control (Alternative Modes)
-*   **`debug_step` (`-Dm`)**: Allows you to resume the pipeline from a specific step (e.g., `step1`, `step4`) or run it fully (`all`, default).
+*   **`debug_step` (`-Dm`)**: Allows you to resume the pipeline from a specific step (e.g., `step1`, `step4`) or run it fully (`all`, default). A name that is not a step stops the run. A resume picks up the annotation, the reads of the last completed stage (recorded relative to the project folder, so a moved or copied project resumes from its own reads) and the strandedness predicted in step 3a.
 *   **`functional_enrichment_analyses` (`-fe`)**: Whether to perform GO/KEGG/Reactome enrichment (`yes` or `no`).
 *   **`clusterProfiler_gsea` (`-cPg`)**: the clusterProfiler GSEA of GO, KEGG and Reactome on every gene tested, ranked by log2FC (`yes`, default, or `no`). It runs whatever the number of DEGs; `clusterProfiler_full` (`-cPf`) keeps the slower WikiPathways, KEGG module and disease analyses, the DOSE permutation GSEA and the extra GSEA plots.
 *   **`network_analyses` (`-Na`)**: Whether to perform Weighted Gene Co-expression Network Analysis (WGCNA), pathway GSEA (GO, KEGG, Reactome, MSigDB C2:CP), STRINGdb mapping, and BONOBO network inference (`yes` or `no`).
