@@ -26,11 +26,12 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   **4**: Executes the core R script (`R_process_reanalyzer_GSE.R`).
     *   Generates count matrices (Raw, TPM, RPKM, CPM).
     *   Filters genes (`filterByExpr` by default) and performs Differential Gene Expression (DGE) analysis with `edgeR` (quasi-likelihood), `DESeq2`, `limma` (voom) or a Wilcoxon rank-sum test, recording the test of each comparison in `DGE/de_methods.txt`.
+    *   Runs the DE once per design. A design that groups the samples exactly like an earlier one (whatever its labels or file name, also after the GSM filter or excluded samples) is skipped, with a message in the log. The custom model below keeps every design, so `D1`, `D2`, … keep their numbers.
     *   With `-los`, repeats the DE without each combination of the given samples (`DGE/leave_out/`).
     *   With `design_formula`/`design_contrasts`, fits the custom model (designs `D1`, `D2`, … and covariables `Cov1`, …) and tests each named contrast with the same engine, filter and thresholds, appending the results as further `DGE_analysis_compN` tables (`DGE/custom_model.txt` records the model and the coefficient names).
     *   Generates the PDF containing QC plots (PCA, dispersion, etc.).
     *   Creates Volcano plots and Venn diagrams.
-*   **4b**: (Optional) Performs splicing analyses. Supports `saseR` (using BAMs) or `IsoformSwitchAnalyzeR` (requires `kallisto` quantifications).
+*   **4b**: (Optional) Performs splicing analyses. Supports `saseR` (using BAMs) or `IsoformSwitchAnalyzeR` (requires `kallisto` quantifications). Both use the first design (`design_possible_full*`, in number order).
 
 ## Step 5: Time Course Analysis (Optional)
 *   If enabled (`-Tc yes`), performs soft-clustering using tools like `Mfuzz` and generates specific time-course contrasts.
