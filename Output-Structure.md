@@ -65,8 +65,8 @@ Optional AI insight boxes and a bibliographic context section are injected into 
 *   **`raw_reads/`**: the raw `.fastq.gz` files. For local input this holds symlinks or the renamed/subsampled fastqs. With `-Ti yes` these are deleted at the end to save space.
 *   **`clean_reads_no_host/`**: (with `-Ar`) reads left after removing those aligning to a host/contaminant genome.
 *   **`fastp_out/`**: (with `-fp`, `-fpa`, `-fpt`) fastp `.html` / `.json` QC reports and logs for trimming and filtering.
-*   **`raw_reads_k2/`**: (with `-Dk`) Kraken2 classification logs and reports, together with the extracted fastqs keeping only the reads assigned to the target taxonomy.
-*   **`raw_reads_sortmerna/`**: (with `-Ds`) SortMeRNA output, with the rRNA-depleted reads under `out_noRNA/`.
+*   **`raw_reads_k2/`**: (with `-Dk`) Kraken2 classification logs and reports, together with the decontaminated fastqs in `decontaminated/`: the reads assigned to the organism's lineage plus the unclassified ones.
+*   **`raw_reads_sortmerna/`**: (with `-Ds`) SortMeRNA output, with the rRNA-depleted reads under `out_noRNA/`. The folder is named after the reads SortMeRNA starts from: `clean_reads_no_host_sortmerna/` after host removal (`-Ar`), and `raw_reads_k2/decontaminated_sortmerna/` after Kraken2 decontamination.
 *   **`repair_pairs/`**: (paired-end, with `-Rpair auto` or `yes`) `repair_summary.txt` with the singletons removed per stage and sample, a `repair.sh` log per re-paired sample, and `checked_reads.txt`, the fingerprint of the reads last checked, so unchanged reads are not checked twice.
 *   **`preliminar_rrna_qc/`**: rRNA contamination screen — R1 reads mapped against rRNA references with Bowtie2.
     *   `rRNA_mapping_summary_R1.tsv`: per-sample rRNA mapping rates.
@@ -225,7 +225,7 @@ Both scripts are explicitly templates. They cover the most frequent platforms an
 *   **`-Ti yes`** (tidy for storage): raw fastqs are deleted, `.bam` files are converted to `.cram` (`conversion_bam_to_cram.txt` records the reference used and the command to reverse it), `indexes/` is removed and logs are compressed.
 *   **`-Txls yes`**: every result table is additionally written as `.xlsx`. This runs in Step 8 *before* the report is built, so the download links in `final_report.html` point at the spreadsheets.
 *   **`-Tr no`**: keeps the un-pruned `sphinx_report/html/` tree, which duplicates most of the analysis and is considerably larger.
-*   **`-rG`** (genome groups): adds `reads_group*/` and `miARma_out_genome*/`, and records the mapping in `reads_study_info/genome_group_assignment.tsv`. The per-group count tables are merged into one matrix, so `final_results_reanalysis0_*/`, the DE analysis and the report are produced once for the whole cohort as usual.
+*   **`-rG`** (genome groups): adds `reads_group*/` and `miARma_out_genome*/`, and records the mapping in `reads_study_info/genome_group_assignment.tsv`. The per-group count tables are merged into one matrix, so `final_results_reanalysis0_*/`, the DE analysis and the report are produced once for the whole cohort as usual. Qualimap's multi-sample BAM QC stays one per group: `miARma_out0/<aligner>_results/multibamqc_by_group/multibamqc_<group>/` links to each group's report, and the final report links each of them.
 *   **`-a` with several annotations**: one `miARma_out<N>/` and one `final_results_reanalysis<N>_*/` per annotation.
 *   **`-llm_endpoint` + `-ai_insights`**: adds AI annotations to the MultiQC report, the Qualimap reports and the QC PDF, and injects insight boxes into `final_report.html` from the `*.ai_insight.md` files. All are opt-in and skipped entirely without `-llm_endpoint`.
 

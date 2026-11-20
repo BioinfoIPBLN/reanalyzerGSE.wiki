@@ -25,7 +25,7 @@ The parameters are divided into several main categories:
 ### Reference Genomes & Databases
 *   **`reference_genome` (`-r`)**: Absolute path to the reference genome `.fasta` or `.gz` file.
 *   **`annotation` (`-a`)**: Absolute path to the reference annotation `.gtf` file. You can provide multiple files separated by commas.
-*   **`kraken2_databases` (`-Dk`)**: Comma-separated list of Kraken2 database folders for read decontamination.
+*   **`kraken2_databases` (`-Dk`)**: Comma-separated list of Kraken2 database folders for read decontamination. Every database classifies the reads; the first one decontaminates them, and for that it needs a `taxdump/` subfolder with `names.dmp` and `nodes.dmp`. Without it the reads are classified and reported but not decontaminated.
 *   **`sortmerna_databases` (`-Ds`)**: Path to a SortMeRNA database for rRNA removal, e.g. `smr_v6.0.2_sensitive_db.fasta` from the [SortMeRNA v8.0.0 release](https://github.com/sortmerna/sortmerna/releases/tag/v8.0.0) (the pipeline prints the download command when the file is missing). Older `smr_v4.3_*` databases still work.
 *   **`reference_genome_index` (`-ri`)**: Reuse an already-built aligner index instead of building one.
 *   **`reference_genome_groups` (`-rG`)**: Align different subsets of samples to *different* genomes, as semicolon-separated `label:regex:fasta` triplets. Requires a single annotation, so all samples end up in one shared feature space and the differential expression, enrichment and report still run once over the whole cohort. Incompatible with `-ri` and with the kallisto aligner. See the [README](https://github.com/BioinfoIPBLN/reanalyzerGSE#aligning-different-samples-to-different-reference-genomes) for the caveats.
