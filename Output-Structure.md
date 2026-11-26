@@ -79,7 +79,7 @@ Optional AI insight boxes and a bibliographic context section are injected into 
 
 *   **`miARma_out0/`** (and `out1`, `out2`… one per annotation given to `-a`; `miARma_out_genome*/` for `-rG` groups): the working directory for alignment and quantification driven by miARma-seq.
     *   `Pre_fastqc_results/`: FastQC on the reads before alignment, plus `list_of_files.txt`.
-    *   `star_results/` (or `hisat2_results`, `kallisto_results`, `salmon_results`): BAM/CRAM alignments, aligner logs, BigWig coverage tracks, and the Qualimap output in `bamqc_results/`, `rnaseqqc_results/` and `multibamqc_results/multisampleBamQcReport.html`. With `-Ti yes` the `.bam` files are converted to `.cram` (see `conversion_bam_to_cram.txt`). With `-Su yes` the unaligned reads are saved here too: `<sample>_no_aligned*.fastq.gz` from hisat2, `<sample>_STAR_Unmapped.out.mate*.gz` from STAR.
+    *   `star_results/` (or `hisat2_results`, `kallisto_results`, `salmon_results`): BAM/CRAM alignments, aligner logs, BigWig coverage tracks (unless `bigwig: no`), and the Qualimap output in `bamqc_results/`, `rnaseqqc_results/` and `multibamqc_results/multisampleBamQcReport.html`. With `-Ti yes` the `.bam` files are converted to `.cram` (see `conversion_bam_to_cram.txt`). With `-Su yes` the unaligned reads are saved here too: `<sample>_no_aligned*.fastq.gz` from hisat2, `<sample>_STAR_Unmapped.out.mate*.gz` from STAR.
     *   `featurecounts_results/`: the raw per-sample count tables (`.tab`) from featureCounts.
     *   `Post_fastqc_results/`: FastQC after processing.
     *   `miARma_stat0.log`, `miARma_logfile0.log`: miARma-seq execution logs.
