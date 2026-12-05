@@ -41,7 +41,7 @@ Optional AI insight boxes and a bibliographic context section are injected into 
     *   `srr_ids.txt`, `sample_names.txt`: accessions and sample names used for downloading and naming.
     *   `library_layout_info.txt`, `strand_info.txt`: single/paired layout and strandedness per sample.
     *   `covariables.txt`, `batch_vector.txt`, `batch_biological_variables.txt`: covariables and batch vectors entering the DE model.
-    *   `alignment_summary.tsv`: per-sample alignment rates.
+    *   `alignment_summary.tsv`: per-sample alignment rates, and the reads in each sample's BAM file as a percentage of the reads in its FASTQ file, checked against the expected value (100% when the BAM keeps the unaligned reads, the alignment rate when it holds aligned reads only). Samples more than 1% off are flagged in the terminal and in the HTML report.
     *   `genome_group_assignment.tsv`, `genome_annotation_assignment.tsv`: which sample went to which genome/annotation (see `-rG` below).
     *   `gsm_manual_filter.txt`: samples excluded manually, if any.
     *   `literature_cache/`: cached NCBI Gene/PubMed responses when `-lit` is used.
