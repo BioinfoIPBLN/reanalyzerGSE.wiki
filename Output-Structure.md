@@ -114,7 +114,7 @@ During the run it is named `final_results_reanalysis0`; in Step 9 it is renamed 
 *   `counts_adjusted.txt` and `{TPM,RPKM,CPM}_counts_adjusted_genes.txt`: batch/covariable-adjusted counts, when `-C` or batch correction was used.
 *   `expression_merged_{TPM,RPKM,CPM}.txt`: merged expression tables across comparisons.
 *   `*_annotation.txt`: gene annotation tables accompanying the matrices.
-*   `igvShinyApp.R`: a ready-to-run R Shiny IGV app, with the reference genome, annotation and BigWig folder pre-filled from this run. With `-rG` an `igvShinyApp_README.txt` documents the single-reference limitation.
+*   `igvShinyApp.R`: a ready-to-run R Shiny IGV app, with the reference genome, annotation and BigWig folder pre-filled from this run. The paths are relative to the app's folder, so the app also works outside the container as long as the results and the input files keep their relative locations. With `-rG` an `igvShinyApp_README.txt` documents the single-reference limitation.
 
 ### `QC_and_others/`
 
