@@ -11,6 +11,7 @@ This wiki provides comprehensive documentation for `reanalyzerGSE`, an automated
 3. [Configuration & Parameters](Configuration)
 4. [Understanding the Output Directory Structure](Output-Structure)
 5. [Pipeline Steps Explained](Pipeline-Steps)
+6. [Meta-Analysis of Several Runs](Meta-Analysis)
 
 ---
 

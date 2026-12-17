@@ -4,3 +4,4 @@
 * [Configuration & Parameters](Configuration)
 * [Output Directory Structure](Output-Structure)
 * [Pipeline Steps Explained](Pipeline-Steps)
+* [Meta-Analysis of Several Runs](Meta-Analysis)
