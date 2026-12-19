@@ -7,7 +7,7 @@ The checks and the pooling follow [metaXpress](https://github.com/hossainlab/met
 ## Before you start
 
 *   **Same organism, same gene identifiers.** Genes are matched by their `Gene_ID`, ignoring Ensembl version suffixes and case. Runs with different kinds of identifier (Ensembl IDs in one, symbols in another) share few genes, and the concordance table flags them.
-*   **Tables from this version.** The DE tables carry a `logFC_SE` column, the standard error of the log2 fold change (see [Output Directory Structure](Output-Structure)). For tables of earlier versions it is derived from the p-value, which works for tests against no change. It does not work for tables tested against a minimum fold change (`-lfc`), so the script stops and asks to run their differential expression again.
+*   **Tables from this version.** The DE tables carry a `lfcSE` column, the standard error of the log2 fold change (see [Output Directory Structure](Output-Structure)). For tables of earlier versions it is derived from the p-value, which works for tests against no change. It does not work for tables tested against a minimum fold change (`-lfc`), so the script stops and asks to run their differential expression again.
 *   **Same direction.** Every study has to compare the conditions the same way round (case vs control). A comparison given as `A vs B` that a run has as `B vs A` is found and reversed automatically, and the concordance check catches the rest.
 *   **Enough studies.** Two studies give a pooled estimate, but the between-study variance and the leave-one-out check need three or more, and the random-effects test has little power with fewer than about five.
 
