@@ -3,7 +3,7 @@
 `reanalyzerGSE` is composed of several discrete steps. You can run the entire pipeline at once or resume from specific steps using the `-Dm` argument.
 
 ## Step 1: Download & Preprocessing
-*   **1**: Downloads metadata and SRA identifiers from GEO/NCBI. Determines experimental design automatically.
+*   **1**: Downloads metadata and SRA identifiers from GEO/NCBI. Determines the experimental designs automatically; `design_custom` (`-d`) keeps some of them by number or replaces them with the conditions given.
 *   **1a**: Downloads the actual raw reads (`.fastq.gz` files) from SRA/ENA in parallel. A GEO sample sequenced in several runs gets all its runs downloaded and merged into one file per mate (the runs are listed in `reads_study_info/srr_runs.txt`); if NCBI returns no run for a sample, the run stops instead of shifting the sample names.
 *   **1a_bis**: Optional step to filter out host/contaminant reads (if `-Ar` is provided) by mapping against a specified genome and retaining unmapped reads.
 *   **1b**: If providing local data, this step sets up the local raw reads directory and handles initial configurations. For paired-end reads, it checks that the `_1` and `_2` files list the same reads in the same order and re-pairs them with BBTools `repair.sh` if not (`-Rpair`, `auto` by default).
@@ -26,12 +26,12 @@ If Kraken2 (`-Dk`) or SortMeRNA (`-Ds`) databases are provided:
 *   **4**: Executes the core R script (`R_process_reanalyzer_GSE.R`).
     *   Generates count matrices (Raw, TPM, RPKM, CPM).
     *   Filters genes (`filterByExpr` by default) and performs Differential Gene Expression (DGE) analysis with `edgeR` (quasi-likelihood), `DESeq2`, `limma` (voom) or a Wilcoxon rank-sum test, recording the test of each comparison in `DGE/de_methods.txt`.
-    *   Runs the DE once per design. A design that groups the samples exactly like an earlier one (whatever its labels or file name, also after the GSM filter or excluded samples) is skipped, with a message in the log. The custom model below keeps every design, so `D1`, `D2`, … keep their numbers.
+    *   Runs the DE once per design. A design that groups the samples exactly like an earlier one (whatever its labels or file name, also after the GSM filter or excluded samples) is skipped, with a message in the log. With explicit comparisons (`-Dec`), a design with none of the requested comparisons is skipped, and a comparison already run with an earlier design is not run again. A design left with a single group once `-pR` has removed samples is skipped too, and the step stops only when no design can be analysed. The custom model below keeps every design, so `D1`, `D2`, … keep their numbers; with design numbers in `design_custom`, `D1`, `D2`, … are the designs kept, in number order.
     *   With `-los`, repeats the DE without each combination of the given samples (`DGE/leave_out/`).
     *   With `design_formula`/`design_contrasts`, fits the custom model (designs `D1`, `D2`, … and covariables `Cov1`, …) and tests each named contrast with the same engine, filter and thresholds, appending the results as further `DGE_analysis_compN` tables (`DGE/custom_model.txt` records the model and the coefficient names).
     *   Generates the PDF containing QC plots (PCA, dispersion, etc.).
     *   Creates Volcano plots and Venn diagrams.
-*   **4b**: (Optional) Performs splicing analyses. Supports `saseR` (using BAMs) or `IsoformSwitchAnalyzeR` (requires `kallisto` quantifications). Both use the first design (`design_possible_full*`, in number order).
+*   **4b**: (Optional) Performs splicing analyses. Supports `saseR` (using BAMs) or `IsoformSwitchAnalyzeR` (requires `kallisto` quantifications). Both use the first design (`design_possible_full*`, in number order), or the first one kept by `design_custom`.
 
 ## Step 5: Time Course Analysis (Optional)
 *   If enabled (`-Tc yes`), performs soft-clustering using tools like `Mfuzz` and generates specific time-course contrasts.
