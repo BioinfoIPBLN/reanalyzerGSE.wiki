@@ -7,22 +7,19 @@ This example analyzes a local mouse transcriptomic dataset (4 samples processed 
 
 ### Setup & Data Download
 ```bash
-# Download test datasets
-wget -q https://bit.ly/reana_test -O test_data.tar && tar xf test_data.tar && rm test_data.tar
+# Download the test reads (seqs/) and the YAML files of the latest release
+wget -q https://github.com/BioinfoIPBLN/reanalyzerGSE/releases/latest/download/test_data.tar -O test_data.tar && tar xf test_data.tar && rm test_data.tar
 
 # Download reference genome
 wget -q https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M36/GRCm39.primary_assembly.genome.fa.gz
 # Download reference genome annotation
 wget -q https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M36/gencode.vM36.primary_assembly.basic.annotation.gtf.gz
 gzip -d *.gz # Uncompress the references
-
-# Get the updated yaml configuration file for the local test
-wget -q https://github.com/BioinfoIPBLN/reanalyzerGSE/raw/refs/heads/main/test_data/options_test.yaml
 ```
 
 ### Running it
 ```bash
-apptainer exec reanalyzerGSE.sif reanalyzerGSE.sh -options options_test.yaml 2>&1 | tee -a out_test.log
+apptainer exec --bind $PWD:/data reanalyzerGSE.sif reanalyzerGSE.sh -options options_test.yaml 2>&1 | tee -a out_test.log
 ```
 
 ---
@@ -31,15 +28,15 @@ apptainer exec reanalyzerGSE.sif reanalyzerGSE.sh -options options_test.yaml 2>&
 This example automatically downloads and analyzes the mouse transcriptomic dataset GSE118451. Because the raw reads are fetched from SRA/ENA, no local test data is needed.
 
 ### Setup & Data Download
-This example uses the same mouse reference genome and annotation as Example 1 — download them as shown there if you have not already. Then fetch the GEO configuration file:
+This example uses the same mouse reference genome and annotation as Example 1 — download them as shown there if you have not already. Then take the GEO configuration file from the test data of the latest release:
 
 ```bash
-wget -q https://github.com/BioinfoIPBLN/reanalyzerGSE/raw/refs/heads/main/test_data/options_test_GEO.yaml
+wget -q https://github.com/BioinfoIPBLN/reanalyzerGSE/releases/latest/download/test_data.tar -O test_data.tar && tar xf test_data.tar options_test_GEO.yaml && rm test_data.tar
 ```
 
 ### Running it
 ```bash
-apptainer exec reanalyzerGSE.sif reanalyzerGSE.sh -options options_test_GEO.yaml 2>&1 | tee -a out_test_GEO.log
+apptainer exec --bind $PWD:/data reanalyzerGSE.sif reanalyzerGSE.sh -options options_test_GEO.yaml 2>&1 | tee -a out_test_GEO.log
 ```
 
 ---

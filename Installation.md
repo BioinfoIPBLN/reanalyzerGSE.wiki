@@ -7,8 +7,9 @@ This is the cleanest and easiest way to run the pipeline, as it encapsulates all
 
 **Option A: Download the pre-built image**
 ```bash
-wget -q https://bit.ly/reanalyzerGSE_sif -O reanalyzerGSE.sif
+wget -q https://github.com/BioinfoIPBLN/reanalyzerGSE/releases/latest/download/reanalyzerGSE.sif -O reanalyzerGSE.sif
 ```
+This is the image of the latest [release](https://github.com/BioinfoIPBLN/reanalyzerGSE/releases), built from its tag. A release that carries an image has it at `https://github.com/BioinfoIPBLN/reanalyzerGSE/releases/download/<tag>/reanalyzerGSE.sif`.
 
 **Option B: Build it locally from the definition file**
 ```bash
